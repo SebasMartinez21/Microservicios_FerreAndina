@@ -3,6 +3,8 @@
 Proyecto de Final de **Ingeniería de Software II** (Universidad Nacional de Colombia ~ Sede Manizales, 2026-2).
 Sistema de gestión de inventarios multi-bodega (Manizales, Pereira y Armenia) para la distribuidora mayorista de ferretería **FerreAndina S.A.S.**, diseñado bajo una arquitectura de microservicios con persistencia políglota e independiente por servicio, comunicación híbrida (REST síncrono y eventos asíncronos con RabbitMQ) y un **API Gateway propio** como único punto de entrada.
 
+> **Documentación de la entrega final:** [`docs/entrega-4/`](docs/entrega-4/) reúne la [arquitectura final](docs/entrega-4/arquitectura-final.md), los [resultados de rendimiento](docs/entrega-4/resultados-rendimiento.md) y la [bitácora de IA consolidada con la reflexión final](docs/entrega-4/bitacora-ia-consolidada.md).
+
 ### Equipo de Desarrollo
 
 - **Luis Felipe Giraldo Ortega**
@@ -57,6 +59,8 @@ Microservicios_FerreAndina/
 ├── docs/
 │   ├── entrega-1/               # Investigación del estado del arte y requerimientos (RF y RNF)
 │   ├── entrega-2/               # Diagrama de arquitectura, modelos ER y diseño de eventos
+│   ├── entrega-3/               # Estrategia de contenerización, plan de pruebas y bitácora de IA
+│   ├── entrega-4/               # Arquitectura final, resultados de rendimiento y bitácora de IA consolidada
 │   └── contratos-api/           # 6 contratos OpenAPI 3.0.3 validados (*-openapi.yaml)
 ├── k8s/                         # Manifiestos de Kubernetes (Deployments, Services, ConfigMap, Secret, PVC, HPA)
 └── pruebas-rendimiento/         # Suites de 15 pruebas de rendimiento en Locust por integrante
@@ -84,6 +88,30 @@ docker compose up --build
 > docker compose down -v
 > docker compose up --build
 > ```
+
+### Arranque en frío
+
+La primera vez que se levanta el sistema, con volúmenes vacíos, **MySQL puede tardar unos 15 minutos** en inicializar los cuatro volúmenes. Durante ese tiempo Compose puede mostrar `dependency failed to start: ... is unhealthy`; no es un error del código. Cuando pase, se retoma sin reconstruir con:
+
+```bash
+docker compose up --no-build
+```
+
+Después de la primera vez el arranque es mucho más rápido, siempre que no se borren los volúmenes (`down -v`). Si `npm` falla en el build con `EAI_AGAIN` (no resuelve `registry.npmjs.org`), es un problema de DNS de Docker Desktop; en nuestras pruebas se resolvió construyendo desde Debian/WSL.
+
+### Puerto alternativo
+
+Si el puerto `8000` ya está ocupado en la máquina (nos pasó con Coolify), cambiar el número de la izquierda en el servicio `gateway` de `app/docker-compose.yml`, por ejemplo `"18080:80"`, y usar ese puerto en todas las URLs de abajo. Ojo: el botón *Try it out* de Swagger UI siempre llama a `localhost:8000`, así que con otro puerto hay que probar con `curl`.
+
+### URLs reales según el entorno
+
+| Entorno | Base de la API (Gateway) | Swagger del Gateway |
+| :------ | :----------------------- | :------------------ |
+| Docker Compose | `http://localhost:8000/api` | `http://localhost:8000/api/docs` |
+| Compose con puerto alternativo | `http://localhost:18080/api` (el puerto que se haya puesto) | `http://localhost:18080/api/docs` |
+| Minikube | La URL que imprime `minikube service gateway-svc -n ferreandina --url` (el Gateway es `NodePort` 30080; con el driver de Docker en Windows o macOS es un túnel `http://127.0.0.1:<puerto>` y hay que dejar esa terminal abierta) | `<URL>/api/docs` |
+
+En Kubernetes los manifiestos y el despliegue están descritos en [la arquitectura final](docs/entrega-4/arquitectura-final.md).
 
 ### Accesos y Documentación Interactiva (Swagger UI)
 

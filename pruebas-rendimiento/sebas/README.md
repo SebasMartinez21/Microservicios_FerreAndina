@@ -54,23 +54,33 @@ Por eso van al final. En el repositorio solo se versionan los archivos `NN_stats
 
 ## Pruebas
 
-La columna Resultado muestra el tiempo promedio, el percentil 95, las peticiones por segundo y la tasa de error
+La columna Resultado muestra la mediana (p50), el percentil 95, las peticiones por segundo y la tasa de error
 leídos de `resultados/NN_stats.csv` (fila `Aggregated`).
 
 | # | Endpoint | Escenario | Usuarios | Llegada | Duración | Comando | Resultado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 01 | GET /api/compras/proveedores | Carga normal | 20 | 5/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags proveedores -u 20 -r 5 -t 1m --csv resultados/01` | Pendiente de correr |
-| 02 | GET /api/compras/proveedores | Carga pico | 100 | 20/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags proveedores -u 100 -r 20 -t 1m --csv resultados/02` | Pendiente de correr |
-| 03 | GET /api/compras/proveedores | Estrés | 300 | 50/s | 2m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags proveedores -u 300 -r 50 -t 2m --csv resultados/03` | Pendiente de correr |
-| 04 | GET /api/compras/ordenes-compra | Carga normal | 20 | 5/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags ordenes -u 20 -r 5 -t 1m --csv resultados/04` | Pendiente de correr |
-| 05 | GET /api/compras/ordenes-compra | Carga pico | 100 | 20/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags ordenes -u 100 -r 20 -t 1m --csv resultados/05` | Pendiente de correr |
-| 06 | GET /api/compras/ordenes-compra | Estrés | 300 | 50/s | 2m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags ordenes -u 300 -r 50 -t 2m --csv resultados/06` | Pendiente de correr |
-| 07 | GET /api/notificaciones/alertas | Carga normal | 20 | 5/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags alertas -u 20 -r 5 -t 1m --csv resultados/07` | Pendiente de correr |
-| 08 | GET /api/notificaciones/alertas | Carga pico | 100 | 20/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags alertas -u 100 -r 20 -t 1m --csv resultados/08` | Pendiente de correr |
-| 09 | GET /api/notificaciones/alertas | Estrés | 300 | 50/s | 2m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags alertas -u 300 -r 50 -t 2m --csv resultados/09` | Pendiente de correr |
-| 10 | GET /api/reportes/indicadores | Carga normal | 20 | 5/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags indicadores -u 20 -r 5 -t 1m --csv resultados/10` | Pendiente de correr |
-| 11 | GET /api/reportes/indicadores | Carga pico | 100 | 20/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags indicadores -u 100 -r 20 -t 1m --csv resultados/11` | Pendiente de correr |
-| 12 | GET /api/reportes/indicadores | Estrés | 300 | 50/s | 2m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags indicadores -u 300 -r 50 -t 2m --csv resultados/12` | Pendiente de correr |
-| 13 | POST /api/compras/ordenes-compra | Carga normal | 20 | 5/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags crear-orden -u 20 -r 5 -t 1m --csv resultados/13` | Pendiente de correr |
-| 14 | POST /api/compras/ordenes-compra | Carga pico | 100 | 20/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags crear-orden -u 100 -r 20 -t 1m --csv resultados/14` | Pendiente de correr |
-| 15 | POST /api/compras/ordenes-compra | Estrés | 300 | 50/s | 2m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags crear-orden -u 300 -r 50 -t 2m --csv resultados/15` | Pendiente de correr |
+| 01 | GET /api/compras/proveedores | Carga normal | 20 | 5/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags proveedores -u 20 -r 5 -t 1m --csv resultados/01` | 19 ms / 30 ms / 9.8 req/s / 0.0% |
+| 02 | GET /api/compras/proveedores | Carga pico | 100 | 20/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags proveedores -u 100 -r 20 -t 1m --csv resultados/02` | 16 ms / 24 ms / 47.0 req/s / 2.4% |
+| 03 | GET /api/compras/proveedores | Estrés | 300 | 50/s | 2m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags proveedores -u 300 -r 50 -t 2m --csv resultados/03` | 14 ms / 20 ms / 73.6 req/s / 0.4% |
+| 04 | GET /api/compras/ordenes-compra | Carga normal | 20 | 5/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags ordenes -u 20 -r 5 -t 1m --csv resultados/04` | 19 ms / 26 ms / 9.8 req/s / 0.0% |
+| 05 | GET /api/compras/ordenes-compra | Carga pico | 100 | 20/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags ordenes -u 100 -r 20 -t 1m --csv resultados/05` | 16 ms / 23 ms / 48.2 req/s / 0.4% |
+| 06 | GET /api/compras/ordenes-compra | Estrés | 300 | 50/s | 2m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags ordenes -u 300 -r 50 -t 2m --csv resultados/06` | 14 ms / 20 ms / 73.5 req/s / 0.4% |
+| 07 | GET /api/notificaciones/alertas | Carga normal | 20 | 5/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags alertas -u 20 -r 5 -t 1m --csv resultados/07` | 21 ms / 28 ms / 9.9 req/s / 0.0% |
+| 08 | GET /api/notificaciones/alertas | Carga pico | 100 | 20/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags alertas -u 100 -r 20 -t 1m --csv resultados/08` | 18 ms / 26 ms / 47.7 req/s / 0.4% |
+| 09 | GET /api/notificaciones/alertas | Estrés | 300 | 50/s | 2m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags alertas -u 300 -r 50 -t 2m --csv resultados/09` | 15 ms / 21 ms / 73.3 req/s / 0.4% |
+| 10 | GET /api/reportes/indicadores | Carga normal | 20 | 5/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags indicadores -u 20 -r 5 -t 1m --csv resultados/10` | 25 ms / 31 ms / 9.7 req/s / 0.0% |
+| 11 | GET /api/reportes/indicadores | Carga pico | 100 | 20/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags indicadores -u 100 -r 20 -t 1m --csv resultados/11` | 19 ms / 27 ms / 48.3 req/s / 0.4% |
+| 12 | GET /api/reportes/indicadores | Estrés | 300 | 50/s | 2m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags indicadores -u 300 -r 50 -t 2m --csv resultados/12` | 15 ms / 22 ms / 73.7 req/s / 0.4% |
+| 13 | POST /api/compras/ordenes-compra | Carga normal | 20 | 5/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags crear-orden -u 20 -r 5 -t 1m --csv resultados/13` | 27 ms / 40 ms / 9.9 req/s / 0.0% |
+| 14 | POST /api/compras/ordenes-compra | Carga pico | 100 | 20/s | 1m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags crear-orden -u 100 -r 20 -t 1m --csv resultados/14` | 22 ms / 36 ms / 48.3 req/s / 0.4% |
+| 15 | POST /api/compras/ordenes-compra | Estrés | 300 | 50/s | 2m | `locust -f locustfile.py --host http://localhost:8000 --headless --tags crear-orden -u 300 -r 50 -t 2m --csv resultados/15` | 19 ms / 38 ms / 72.7 req/s / 0.5% |
+
+## Resultados
+
+Las 15 pruebas se corrieron con Docker Compose y sus CSV están en [`resultados/`](resultados). Resumen:
+
+- Con carga normal (20 usuarios) las cinco pruebas dan p95 de 26 a 40 ms y 0 fallos, aunque la 01 tuvo una petición de 1,2 s (máximo), probablemente la primera tras el arranque.
+- Con 100 y 300 usuarios el p95 sigue entre 20 y 38 ms, pero hay 11 fallos en pico (67 en la 02) y entre 38 y 41 en estrés. Todos son respuestas de más de 2 s al inicio de la prueba, mientras suben los usuarios; después no hay más. Es el mismo patrón que se ve en las pruebas de Steven, por lo que parece del Gateway (Apache) y no de Compras, Notificaciones o Reportes.
+- Cumple RNF06 (p95 menor de 2 s) en las 15 pruebas.
+
+El análisis conjunto de las 45 pruebas del equipo está en [`docs/entrega-4/resultados-rendimiento.md`](../../docs/entrega-4/resultados-rendimiento.md).
