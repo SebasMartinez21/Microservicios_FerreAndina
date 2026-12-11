@@ -3,6 +3,8 @@
 Proyecto de Final de **Ingeniería de Software II** (Universidad Nacional de Colombia ~ Sede Manizales, 2026-2).
 Sistema de gestión de inventarios multi-bodega (Manizales, Pereira y Armenia) para la distribuidora mayorista de ferretería **FerreAndina S.A.S.**, diseñado bajo una arquitectura de microservicios con persistencia políglota e independiente por servicio, comunicación híbrida (REST síncrono y eventos asíncronos con RabbitMQ) y un **API Gateway propio** como único punto de entrada.
 
+> **Rendimiento del login:** la comparación antes y después de la optimización está en [`pruebas-rendimiento/comparacion-antes-despues.md`](pruebas-rendimiento/comparacion-antes-despues.md): con 300 usuarios mejoró, pero sigue por encima de los 2 s de RNF06.
+
 ### Equipo de Desarrollo
 
 - **Luis Felipe Giraldo Ortega**
@@ -57,6 +59,7 @@ Microservicios_FerreAndina/
 ├── docs/
 │   ├── entrega-1/               # Investigación del estado del arte y requerimientos (RF y RNF)
 │   ├── entrega-2/               # Diagrama de arquitectura, modelos ER y diseño de eventos
+│   ├── entrega-3/               # Estrategia de contenerización, plan de pruebas y bitácora de IA
 │   └── contratos-api/           # 6 contratos OpenAPI 3.0.3 validados (*-openapi.yaml)
 ├── k8s/                         # Manifiestos de Kubernetes (Deployments, Services, ConfigMap, Secret, PVC, HPA)
 └── pruebas-rendimiento/         # Suites de 15 pruebas de rendimiento en Locust por integrante
@@ -85,6 +88,30 @@ docker compose up --build
 > docker compose up --build
 > ```
 
+### Arranque en frío
+
+La primera vez que se levanta el sistema, con volúmenes vacíos, **MySQL puede tardar unos 15 minutos** en inicializar los cuatro volúmenes. Durante ese tiempo Compose puede mostrar `dependency failed to start: ... is unhealthy`; no es un error del código. Cuando pase, se retoma sin reconstruir con:
+
+```bash
+docker compose up --no-build
+```
+
+En Kubernetes este arranque ya no falla (ver más abajo); en Compose el mensaje sigue apareciendo porque el chequeo de salud espera menos que lo que tarda MySQL. Después de la primera vez el arranque es mucho más rápido, siempre que no se borren los volúmenes (`down -v`). Si `npm` falla en el build con `EAI_AGAIN` (no resuelve `registry.npmjs.org`), es un problema de DNS de Docker Desktop; en nuestras pruebas se resolvió construyendo desde Debian/WSL.
+
+### Puerto alternativo
+
+Si el puerto `8000` ya está ocupado en la máquina (nos pasó con Coolify), cambiar el número de la izquierda en el servicio `gateway` de `app/docker-compose.yml`, por ejemplo `"18080:80"`, y usar ese puerto en todas las URLs de abajo. El botón *Try it out* de Swagger UI usa el mismo origen de la página, así que funciona con cualquier puerto.
+
+### URLs reales según el entorno
+
+| Entorno | Base de la API (Gateway) | Swagger del Gateway |
+| :------ | :----------------------- | :------------------ |
+| Docker Compose | `http://localhost:8000/api` | `http://localhost:8000/api/docs` |
+| Compose con puerto alternativo | `http://localhost:18080/api` (el puerto que se haya puesto) | `http://localhost:18080/api/docs` |
+| Minikube | La URL que imprime `minikube service gateway-svc -n ferreandina --url` (el Gateway es `NodePort` 30080; con el driver de Docker en Windows o macOS es un túnel `http://127.0.0.1:<puerto>` y hay que dejar esa terminal abierta) | `<URL>/api/docs` |
+
+En Kubernetes los manifiestos y el despliegue están descritos en la sección 5.
+
 ### Accesos y Documentación Interactiva (Swagger UI)
 
 Solo el **API Gateway** expone su puerto (`8000`) hacia el exterior; todos los microservicios y bases de datos corren aislados en la red interna de Docker.
@@ -96,6 +123,7 @@ Solo el **API Gateway** expone su puerto (`8000`) hacia el exterior; todos los m
 - **Swagger UI — Compras:** `http://localhost:8000/api/compras/api-docs`
 - **Swagger UI — Notificaciones:** `http://localhost:8000/api/notificaciones/api-docs`
 - **Swagger UI — Reportes:** `http://localhost:8000/api/reportes/api-docs`
+- **Panel de indicadores (solo `ADMIN`):** `http://localhost:8000/indicadores` (pide iniciar sesión en `/indicadores/login`; un `OPERADOR` recibe 403).
 - **Panel de administración de RabbitMQ:** `http://localhost:15672` (usuario: `guest` / contraseña: `guest`)
 
 ---
@@ -108,6 +136,10 @@ Al levantar el sistema se cargan automáticamente usuarios, roles, categorías, 
 | :----------- | :--------------------------- | :------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
 | `ADMIN`    | `admin@ferreandina.com`    | `admin1234`              | Acceso total (gestión de usuarios, catálogo, bodegas, proveedores, órdenes, sugerencias y reportes).                    |
 | `OPERADOR` | `operador@ferreandina.com` | `operador1234`           | Operación de bodega (consulta de catálogo/stock/órdenes, registro de movimientos, devoluciones, recepciones y alertas). |
+
+### Recuperación de contraseña por correo
+
+`POST /api/auth/recuperar` genera un código y el Gateway se lo entrega a Notificaciones, que lo envía por correo. Para que salga hay que definir `SMTP_HOST` (y, si hace falta, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` y `MAIL_FROM`) antes de `docker compose up`. Sin `SMTP_HOST` no se envía nada. En Kubernetes, Notificaciones lee esas variables de un Secret opcional `ferreandina-smtp`.
 
 ### Ejemplo rápido de uso
 
@@ -176,6 +208,8 @@ minikube addons enable metrics-server
 minikube service gateway-svc -n ferreandina --url
 ```
 
+El primer despliegue tarda unos 12 minutos porque los cuatro MySQL se inicializan a la vez. Si un despliegue anterior se cortó a medias, no hace falta borrar los volúmenes a mano: un `initContainer` de cada MySQL limpia el volumen cuando detecta una inicialización incompleta (los datos de una base ya inicializada se conservan).
+
 Con la URL del paso 4 (por ejemplo `http://192.168.49.2:30080`) se usa la API igual que en Docker: `<URL>/api/auth/login`, `<URL>/api/docs`, etc.
 En Windows o macOS con el driver de Docker, `minikube service` abre un túnel y muestra una URL tipo `http://127.0.0.1:<puerto>`; hay que dejar esa terminal abierta.
 
@@ -185,7 +219,7 @@ Comandos útiles:
 kubectl get pods,svc,pvc,hpa -n ferreandina                       # Estado general
 kubectl logs -n ferreandina deploy/inventario -f                   # Logs de un servicio
 kubectl port-forward -n ferreandina svc/rabbitmq-svc 15672:15672   # Panel de RabbitMQ en http://localhost:15672
-kubectl delete namespace ferreandina                               # Borrar todo (incluidos los datos)
+kubectl delete namespace ferreandina                               # Borrar el namespace y los PVC (minikube deja los archivos en el nodo; el initContainer los limpia si estaban a medias)
 ```
 
 > Si `./k8s/construir-imagenes.sh` responde `Permiso denegado`, darle permiso de ejecución con `chmod +x k8s/*.sh` o ejecutarlo con `bash k8s/construir-imagenes.sh`.
