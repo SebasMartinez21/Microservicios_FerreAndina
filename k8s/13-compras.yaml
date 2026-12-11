@@ -27,6 +27,24 @@ spec:
     metadata:
       labels: { app: compras-db }
     spec:
+      # Si el volumen conserva una inicialización interrumpida (por ejemplo, de un despliegue anterior
+      # cancelado), MySQL no arranca ("Cannot create redo log files"). Se limpia solo si falta la marca
+      # que deja el startupProbe cuando MySQL terminó de inicializar.
+      initContainers:
+        - name: limpiar-volumen
+          image: mysql:8.0
+          command:
+            - sh
+            - -c
+            - |
+              d=/var/lib/mysql
+              if [ -n "$(ls -A $d)" ] && [ ! -f $d/.inicializado ]; then
+                echo "Inicialización incompleta en el volumen: se limpia"
+                find $d -mindepth 1 -delete
+              fi
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/mysql
       containers:
         - name: mysql
           image: mysql:8.0
@@ -43,10 +61,11 @@ spec:
               mountPath: /var/lib/mysql
             - name: init
               mountPath: /docker-entrypoint-initdb.d
-          # La primera vez MySQL tarda en crear la base y correr el init.sql
+          # La primera vez MySQL tarda en crear la base y correr el init.sql.
+          # Al responder por primera vez deja la marca que lee el initContainer
           startupProbe:
             exec:
-              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -p\"$MYSQL_ROOT_PASSWORD\""]
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -p\"$MYSQL_ROOT_PASSWORD\" && touch /var/lib/mysql/.inicializado"]
             periodSeconds: 5
             failureThreshold: 240
           readinessProbe:
