@@ -93,6 +93,7 @@ spec:
             - containerPort: 3000
           envFrom:
             - configMapRef: { name: ferreandina-config }
+            - secretRef: { name: ferreandina-smtp, optional: true }
           env:
             - { name: MONGO_URL, value: "mongodb://notificaciones-db-svc:27017" }
             - { name: DB_NAME, value: notificaciones }

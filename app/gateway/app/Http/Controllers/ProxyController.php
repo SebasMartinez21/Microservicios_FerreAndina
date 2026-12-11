@@ -10,6 +10,22 @@ use Illuminate\Support\Facades\Http;
 // Ejemplo: GET /api/catalogo/productos  ->  GET http://catalogo:3000/productos
 class ProxyController extends Controller
 {
+    public function contrato(Request $request, ?string $servicio = null)
+    {
+        if ($servicio === null) {
+            $contrato = file_get_contents(base_path('openapi.yaml'));
+        } else {
+            $respuesta = $this->reenviar($request, $servicio, 'api-docs/openapi.yaml');
+            if (!$respuesta->isSuccessful()) {
+                return $respuesta;
+            }
+            $contrato = $respuesta->getContent();
+        }
+
+        return response(str_replace('  - url: http://localhost:8000/api', '  - url: /api', $contrato))
+            ->header('Content-Type', 'text/yaml');
+    }
+
     public function reenviarReportes(Request $request, string $ruta = '')
     {
         return $this->reenviar($request, 'reportes', $ruta);
@@ -29,6 +45,10 @@ class ProxyController extends Controller
             'X-Usuario-Rol' => $usuario?->rol?->nombre,
             'Accept' => $request->header('Accept', 'application/json'),
         ];
+
+        if ($servicio === 'inventario' && $request->hasHeader('Idempotency-Key')) {
+            $cabeceras['Idempotency-Key'] = $request->header('Idempotency-Key');
+        }
 
         $opciones = ['query' => $request->query()];
         if (!in_array($request->method(), ['GET', 'DELETE'])) {

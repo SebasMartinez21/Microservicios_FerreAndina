@@ -71,4 +71,16 @@ async function enviarConReintentos(destinatario, alerta) {
   };
 }
 
-module.exports = { enviarConReintentos };
+async function enviarRecuperacion(correo, token) {
+  if (!process.env.SMTP_HOST) return false;
+
+  await transporter.sendMail({
+    from: process.env.MAIL_FROM || "alertas@ferreandina.com",
+    to: correo,
+    subject: "Recuperar contraseña - FerreAndina",
+    text: `Tu código para restablecer la contraseña es: ${token}\nVence en una hora.`,
+  });
+  return true;
+}
+
+module.exports = { enviarConReintentos, enviarRecuperacion };

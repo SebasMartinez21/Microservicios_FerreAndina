@@ -3,6 +3,7 @@ const path = require("path");
 
 const db = require("./config/db");
 const eventos = require("./servicios/eventos");
+const { enviarRecuperacion } = require("./servicios/correo");
 const { validarToken } = require("./middlewares/auth");
 const { ErrorHttp } = require("./errores");
 
@@ -26,6 +27,24 @@ app.get("/api-docs", (req, res) => {
 </html>`);
 });
 app.get("/api-docs/openapi.yaml", (req, res) => res.sendFile(path.join(__dirname, "..", "openapi.yaml")));
+
+// Esta cabecera solo se agrega desde el flujo de recuperación del Gateway.
+app.post("/interno/recuperacion", async (req, res) => {
+  if (!process.env.GATEWAY_TOKEN || req.get("X-Recuperacion-Token") !== process.env.GATEWAY_TOKEN) {
+    return res.sendStatus(401);
+  }
+  const { correo, token } = req.body ?? {};
+  if (typeof correo !== "string" || typeof token !== "string" || !/^[a-zA-Z0-9]{64}$/.test(token)) {
+    return res.sendStatus(400);
+  }
+  try {
+    const enviado = await enviarRecuperacion(correo, token);
+    return res.sendStatus(enviado ? 204 : 503);
+  } catch (error) {
+    console.error("Falló el envío SMTP del correo de recuperación", error.code);
+    return res.sendStatus(502);
+  }
+});
 
 app.use(validarToken);
 

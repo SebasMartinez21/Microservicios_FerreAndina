@@ -28,10 +28,16 @@ return Application::configure(basePath: dirname(__DIR__))
             'detalles' => collect($error->errors())->flatten()->all(),
         ], 400));
 
-        $exceptions->render(fn (\Illuminate\Auth\AuthenticationException $error) => response()->json([
-            'codigo' => 'NO_AUTENTICADO',
-            'mensaje' => 'Falta el token o no es válido',
-        ], 401));
+        $exceptions->render(function (\Illuminate\Auth\AuthenticationException $error, \Illuminate\Http\Request $request) {
+            if (!$request->is('api/*')) {
+                return redirect()->guest(route('login'));
+            }
+
+            return response()->json([
+                'codigo' => 'NO_AUTENTICADO',
+                'mensaje' => 'Falta el token o no es válido',
+            ], 401);
+        });
 
         $exceptions->render(fn (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $error) => response()->json([
             'codigo' => 'NO_ENCONTRADO',
