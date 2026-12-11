@@ -1,0 +1,5 @@
+# Todo el sistema vive en su propio namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ferreandina

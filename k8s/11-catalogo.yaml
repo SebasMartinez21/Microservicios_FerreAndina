@@ -1,0 +1,148 @@
+# Volumen persistente de la base de datos (equivale al volumen datos-catalogo del compose)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: catalogo-db-pvc
+  namespace: ferreandina
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Base de datos MySQL de Catalogo
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalogo-db
+  namespace: ferreandina
+  labels: { app: catalogo-db }
+spec:
+  replicas: 1
+  # Recreate: el volumen es ReadWriteOnce, así que nunca puede haber dos MySQL a la vez
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: catalogo-db }
+  template:
+    metadata:
+      labels: { app: catalogo-db }
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              value: catalogo
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: ferreandina-secret, key: DB_PASSWORD }
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/mysql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+          # La primera vez MySQL tarda en crear la base y correr el init.sql
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -p\"$MYSQL_ROOT_PASSWORD\""]
+            periodSeconds: 5
+            failureThreshold: 60
+          # Decide si el POD recibe tráfico
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -p\"$MYSQL_ROOT_PASSWORD\""]
+            periodSeconds: 10
+          # Lo reinicia si deja de responder
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -p\"$MYSQL_ROOT_PASSWORD\""]
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { memory: 1Gi }
+      volumes:
+        - name: datos
+          persistentVolumeClaim:
+            claimName: catalogo-db-pvc
+        # init.sql del servicio, cargado como ConfigMap por k8s/desplegar.sh
+        - name: init
+          configMap:
+            name: catalogo-db-init
+---
+# Nombre interno de la base: catalogo-db-svc:3306. Solo se ve dentro del clúster
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalogo-db-svc
+  namespace: ferreandina
+spec:
+  selector: { app: catalogo-db }
+  ports:
+    - port: 3306
+      targetPort: 3306
+---
+# Catálogo (Express + MySQL)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalogo
+  namespace: ferreandina
+  labels: { app: catalogo }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: catalogo }
+  template:
+    metadata:
+      labels: { app: catalogo }
+    spec:
+      # Equivale al depends_on del compose: no arranca hasta que la base acepta conexiones
+      initContainers:
+        - name: esperar-bd
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z catalogo-db-svc 3306; do echo 'Esperando catalogo-db-svc...'; sleep 2; done"]
+      containers:
+        - name: catalogo
+          image: ferreandina/catalogo:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef: { name: ferreandina-config }
+          env:
+            - { name: DB_HOST, value: catalogo-db-svc }
+            - { name: DB_NAME, value: catalogo }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: ferreandina-secret, key: DB_PASSWORD }
+            - name: GATEWAY_TOKEN
+              valueFrom:
+                secretKeyRef: { name: ferreandina-secret, key: GATEWAY_TOKEN }
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 3000 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+---
+# Nombre interno: http://catalogo-svc:3000 (lo usan el Gateway y los demás servicios)
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalogo-svc
+  namespace: ferreandina
+spec:
+  type: ClusterIP
+  selector: { app: catalogo }
+  ports:
+    - port: 3000
+      targetPort: 3000

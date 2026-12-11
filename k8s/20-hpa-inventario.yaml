@@ -1,0 +1,28 @@
+# HPA --> Horizontal Pod Autoscaler
+# Escalado automático de Inventario, el servicio con más carga (movimientos y consultas de stock).
+# Si el promedio de CPU de los pods supera el 50 % de lo pedido (requests: 100m),
+# Kubernetes agrega pods hasta 5; cuando la carga baja, los quita de nuevo.
+# Requiere metrics-server (en minikube: minikube addons enable metrics-server).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: inventario-hpa
+  namespace: ferreandina
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: inventario
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+  behavior:
+    # Para la demo: baja rápido (60 s) en lugar de los 5 minutos por defecto
+    scaleDown:
+      stabilizationWindowSeconds: 60

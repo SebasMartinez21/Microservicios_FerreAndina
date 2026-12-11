@@ -1,0 +1,146 @@
+# Volumen persistente de la base de datos (equivale al volumen datos-inventario del compose)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: inventario-db-pvc
+  namespace: ferreandina
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Base de datos MySQL de Inventario
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventario-db
+  namespace: ferreandina
+  labels: { app: inventario-db }
+spec:
+  replicas: 1
+  # Recreate: el volumen es ReadWriteOnce, así que nunca puede haber dos MySQL a la vez
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: inventario-db }
+  template:
+    metadata:
+      labels: { app: inventario-db }
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              value: inventario
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: ferreandina-secret, key: DB_PASSWORD }
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/mysql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+          # La primera vez MySQL tarda en crear la base y correr el init.sql
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -p\"$MYSQL_ROOT_PASSWORD\""]
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -p\"$MYSQL_ROOT_PASSWORD\""]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -p\"$MYSQL_ROOT_PASSWORD\""]
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { memory: 1Gi }
+      volumes:
+        - name: datos
+          persistentVolumeClaim:
+            claimName: inventario-db-pvc
+        # init.sql del servicio, cargado como ConfigMap por k8s/desplegar.sh
+        - name: init
+          configMap:
+            name: inventario-db-init
+---
+# Nombre interno de la base: inventario-db-svc:3306. Solo se ve dentro del clúster
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventario-db-svc
+  namespace: ferreandina
+spec:
+  selector: { app: inventario-db }
+  ports:
+    - port: 3306
+      targetPort: 3306
+---
+# Inventario (Express + MySQL). Escala con el HPA de 20-hpa-inventario.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventario
+  namespace: ferreandina
+  labels: { app: inventario }
+spec:
+  # Sin "replicas": el número de pods lo decide el HPA (mínimo 1, máximo 5)
+  selector:
+    matchLabels: { app: inventario }
+  template:
+    metadata:
+      labels: { app: inventario }
+    spec:
+      # Equivale al depends_on del compose: no arranca hasta que la base acepta conexiones
+      initContainers:
+        - name: esperar-bd
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z inventario-db-svc 3306; do echo 'Esperando inventario-db-svc...'; sleep 2; done"]
+      containers:
+        - name: inventario
+          image: ferreandina/inventario:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef: { name: ferreandina-config }
+          env:
+            - { name: DB_HOST, value: inventario-db-svc }
+            - { name: DB_NAME, value: inventario }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: ferreandina-secret, key: DB_PASSWORD }
+            - name: GATEWAY_TOKEN
+              valueFrom:
+                secretKeyRef: { name: ferreandina-secret, key: GATEWAY_TOKEN }
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 3000 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+---
+# Nombre interno: http://inventario-svc:3000 (lo usan el Gateway y los demás servicios)
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventario-svc
+  namespace: ferreandina
+spec:
+  type: ClusterIP
+  selector: { app: inventario }
+  ports:
+    - port: 3000
+      targetPort: 3000
