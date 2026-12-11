@@ -4,7 +4,7 @@ Proyecto: Sistema de Gestión de Inventarios, FerreAndina S.A.S. Equipo: Felipe 
 
 Reúne las bitácoras de las entregas 1, 2 y 3 (anexos de los PDF en `docs/entrega-1`, `docs/entrega-2` y `docs/entrega-3`, transcritas sin cambiar su contenido, solo reordenadas en tablas) y agrega la fase 4. Cierra con la reflexión final.
 
-**Cómo se llenó la fase 4.** A diferencia de las otras tres, esta fase no la anotó cada integrante en el momento. La reconstruimos a partir del historial de git y del informe de la prueba final de extremo a extremo. Las fechas son las de los commits o del informe, y no tenemos los prompts originales, por lo que la columna de tarea resume lo que se pidió. Cada integrante debe revisar sus filas antes de la sustentación.
+**Cómo se llenó la fase 4.** A diferencia de las otras tres, esta fase no la anotó cada integrante en el momento. La reconstruimos a partir del historial de git y del informe de la prueba final de extremo a extremo. Las fechas son las de los commits o del informe, y no tenemos los prompts originales, por lo que la columna de tarea resume lo que se pidió. Donde dice "Por confirmar", Sebastián y Steven deben completar la herramienta y la intervención antes de la sustentación.
 
 Intervención humana: **Baja** = se aceptó casi tal cual; **Media** = se revisó y corrigió en parte; **Alta** = se reescribió o se decidió sobre lo que propuso la IA.
 
@@ -53,11 +53,12 @@ Reconstruida desde git y desde el informe de la prueba final, como se explicó a
 
 | Fecha | Integrante | Herramienta | Tarea apoyada | Interv. | Resultado y aprendizaje |
 | --- | --- | --- | --- | --- | --- |
-| 06/12 | Sebastián | No registrada | Pruebas de rendimiento de Compras, Notificaciones y Reportes: ejecución y resultados (commit `7458c25`). | Por confirmar | 15 CSV versionados. El README de la carpeta se quedó marcando las pruebas como pendientes hasta la Entrega 4. |
-| 10/12 | Steven | No registrada | Manifiestos de Kubernetes: namespace, ConfigMap y Secret, PVC, Deployments y Services por servicio, HPA de Inventario y scripts de despliegue (commit `b466121`, `Rama_Steven`). | Por confirmar | Despliegue completo en minikube, con Gateway por `NodePort` 30080 y solo ese servicio expuesto. |
-| 11/12 | Felipe | Claude Code | Prueba de extremo a extremo en Compose y minikube: 104 solicitudes del recorrido funcional, Swagger, aislamiento de servicios, Locust breve y escalado del HPA. | Media | Confirmó 13 contenedores y 13 despliegues, 401 ante acceso directo y escalado de 1 a 5 réplicas. Encontró fallas reales que no habíamos visto: idempotencia que no llega por el Gateway, código de recuperación solo en el log y Swagger fijo en `localhost:8000`. |
-| 11/12 | Felipe | Claude Code | Corregir el arranque en Kubernetes tras el primer intento fallido (commits `dddfe66`, `28d0d1d` y `c5595e8`): finales de línea LF en los scripts, más margen de arranque de MySQL y de las migraciones del Gateway. | Media | El primer despliegue agotó la espera por reinicios de MySQL (errores "Cannot create redo log files") y Bash falló por CRLF. Se verificó repitiendo el despliegue con volúmenes nuevos. |
-| 11/12 | Felipe | Claude Code (agentes) | Documentación de la Entrega 4: resumen de los 45 CSV, arquitectura final, README y esta bitácora. | Media | Los números se calcularon desde los CSV. Cada afirmación sobre el estado de un RF viene del informe de prueba, no de lo que dice el código; el equipo debe revisarlos antes de entregar. |
+| 06/12 | Sebastián | Por confirmar | Ejecución de las 15 pruebas de Compras, Notificaciones y Reportes | Por confirmar | 15 CSV versionados con los resultados de carga normal, pico y estrés. |
+| 06/12 | Sebastián | Por confirmar | Análisis de los resultados de sus 15 pruebas | Por confirmar | Las consultas y la creación de órdenes (que consulta a Catálogo por REST) quedaron con p95 entre 20 y 40 ms en los tres escenarios. |
+| 10/12 | Steven | Por confirmar | Manifiestos de Kubernetes de los 13 componentes (commit `b466121`, `Rama_Steven`) | Por confirmar | Namespace, ConfigMap, Secret, PVC, Deployments y Services por servicio; solo el Gateway queda expuesto (NodePort 30080). |
+| 10/12 | Steven | Por confirmar | Escalado de Inventario y scripts de despliegue | Por confirmar | HPA de Inventario de 1 a 5 réplicas al 50 % de CPU y scripts para desplegar y limpiar el sistema en minikube. |
+| 11/12 | Felipe | Claude Code y Codex | Prueba de extremo a extremo y corrección de las fallas | Alta | Encontró y corrigió fallas que la revisión de código no mostró: idempotencia perdida en el Gateway, código de recuperación solo en el log, falta de panel, Swagger fijo en `localhost:8000` y el arranque de MySQL en Kubernetes. |
+| 11/12 | Felipe | Codex y Claude Code | Optimización del inicio de sesión y documentación final | Alta | bcrypt (238,8 ms) pasó a Argon2id (21,2 ms) y el p95 del login en estrés bajó de 12 s a 6 s, todavía sobre 2 s. Los números de la documentación salen de los CSV. |
 
 ## Reflexión final
 
