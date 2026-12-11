@@ -3,7 +3,7 @@
 Proyecto de Final de **Ingeniería de Software II** (Universidad Nacional de Colombia ~ Sede Manizales, 2026-2).
 Sistema de gestión de inventarios multi-bodega (Manizales, Pereira y Armenia) para la distribuidora mayorista de ferretería **FerreAndina S.A.S.**, diseñado bajo una arquitectura de microservicios con persistencia políglota e independiente por servicio, comunicación híbrida (REST síncrono y eventos asíncronos con RabbitMQ) y un **API Gateway propio** como único punto de entrada.
 
-> **Documentación de la entrega final:** [`docs/entrega-4/`](docs/entrega-4/) reúne la [arquitectura final](docs/entrega-4/arquitectura-final.md), los [resultados de rendimiento](docs/entrega-4/resultados-rendimiento.md) y la [bitácora de IA consolidada con la reflexión final](docs/entrega-4/bitacora-ia-consolidada.md). La comparación del login antes y después de la optimización está en [`pruebas-rendimiento/comparacion-antes-despues.md`](pruebas-rendimiento/comparacion-antes-despues.md): con 300 usuarios mejoró, pero sigue por encima de los 2 s de RNF06.
+> **Rendimiento del login:** la comparación antes y después de la optimización está en [`pruebas-rendimiento/comparacion-antes-despues.md`](pruebas-rendimiento/comparacion-antes-despues.md): con 300 usuarios mejoró, pero sigue por encima de los 2 s de RNF06.
 
 ### Equipo de Desarrollo
 
@@ -60,7 +60,6 @@ Microservicios_FerreAndina/
 │   ├── entrega-1/               # Investigación del estado del arte y requerimientos (RF y RNF)
 │   ├── entrega-2/               # Diagrama de arquitectura, modelos ER y diseño de eventos
 │   ├── entrega-3/               # Estrategia de contenerización, plan de pruebas y bitácora de IA
-│   ├── entrega-4/               # Arquitectura final, resultados de rendimiento y bitácora de IA consolidada
 │   └── contratos-api/           # 6 contratos OpenAPI 3.0.3 validados (*-openapi.yaml)
 ├── k8s/                         # Manifiestos de Kubernetes (Deployments, Services, ConfigMap, Secret, PVC, HPA)
 └── pruebas-rendimiento/         # Suites de 15 pruebas de rendimiento en Locust por integrante
@@ -111,7 +110,7 @@ Si el puerto `8000` ya está ocupado en la máquina (nos pasó con Coolify), cam
 | Compose con puerto alternativo | `http://localhost:18080/api` (el puerto que se haya puesto) | `http://localhost:18080/api/docs` |
 | Minikube | La URL que imprime `minikube service gateway-svc -n ferreandina --url` (el Gateway es `NodePort` 30080; con el driver de Docker en Windows o macOS es un túnel `http://127.0.0.1:<puerto>` y hay que dejar esa terminal abierta) | `<URL>/api/docs` |
 
-En Kubernetes los manifiestos y el despliegue están descritos en [la arquitectura final](docs/entrega-4/arquitectura-final.md).
+En Kubernetes los manifiestos y el despliegue están descritos en la sección 5.
 
 ### Accesos y Documentación Interactiva (Swagger UI)
 

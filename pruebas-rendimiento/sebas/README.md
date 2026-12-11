@@ -82,5 +82,3 @@ Las 15 pruebas se corrieron con Docker Compose y sus CSV están en [`resultados/
 - Con carga normal (20 usuarios) las cinco pruebas dan p95 de 26 a 40 ms y 0 fallos, aunque la 01 tuvo una petición de 1,2 s (máximo), probablemente la primera tras el arranque.
 - Con 100 y 300 usuarios el p95 sigue entre 20 y 38 ms, pero hay 11 fallos en pico (67 en la 02) y entre 38 y 41 en estrés. Todos son respuestas de más de 2 s al inicio de la prueba, mientras suben los usuarios; después no hay más. Es el mismo patrón que se ve en las pruebas de Steven, por lo que parece del Gateway (Apache) y no de Compras, Notificaciones o Reportes.
 - Cumple RNF06 (p95 menor de 2 s) en las 15 pruebas.
-
-El análisis conjunto de las 45 pruebas del equipo está en [`docs/entrega-4/resultados-rendimiento.md`](../../docs/entrega-4/resultados-rendimiento.md).
