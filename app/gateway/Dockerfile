@@ -21,6 +21,12 @@ RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-av
 # Los logs salen por la salida del contenedor (docker logs)
 ENV LOG_CHANNEL=stderr
 
+# Limita cuántas verificaciones Argon2id consumen memoria a la vez.
+ENV HASH_DRIVER=argon2id ARGON_MEMORY=7168 ARGON_TIME=5 HASH_VERIFY=false
+# Evita que una conexión inactiva retenga un proceso prefork.
+RUN printf 'MaxRequestWorkers 24\nKeepAlive Off\n' > /etc/apache2/conf-available/gateway-workers.conf \
+ && a2enconf gateway-workers
+
 WORKDIR /var/www/html
 COPY --from=dependencias /app ./
 # El contrato OpenAPI de la Entrega 2, para mostrarlo en /api/docs

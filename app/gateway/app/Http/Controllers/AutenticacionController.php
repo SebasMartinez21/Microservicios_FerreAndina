@@ -29,6 +29,11 @@ class AutenticacionController extends Controller
             return response()->json(['codigo' => 'USUARIO_INACTIVO', 'mensaje' => 'El usuario está desactivado'], 403);
         }
 
+        if (Hash::needsRehash($usuario->contrasena_hash)) {
+            Usuario::whereKey($usuario->id)->where('contrasena_hash', $usuario->contrasena_hash)
+                ->update(['contrasena_hash' => Hash::make($request->password)]);
+        }
+
         $duracion = config('services.jwt.duracion');
         $ahora = time();
 
