@@ -17,5 +17,5 @@ kubectl apply -f k8s/
 
 echo
 echo "Esperando a que los pods estén listos (la primera vez tarda unos minutos)..."
-kubectl wait --for=condition=available deployment --all -n ferreandina --timeout=600s
+kubectl wait --for=condition=available deployment --all -n ferreandina --timeout=1320s
 kubectl get pods,svc,hpa -n ferreandina
