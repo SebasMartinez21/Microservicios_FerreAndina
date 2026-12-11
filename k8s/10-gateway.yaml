@@ -125,13 +125,16 @@ spec:
             - name: APP_KEY
               valueFrom:
                 secretKeyRef: { name: ferreandina-secret, key: APP_KEY }
+          # Apache empieza después de las migraciones y los datos iniciales.
+          startupProbe:
+            httpGet: { path: /api/health, port: 80 }
+            periodSeconds: 5
+            failureThreshold: 120
           readinessProbe:
             httpGet: { path: /api/health, port: 80 }
-            initialDelaySeconds: 5
             periodSeconds: 5
           livenessProbe:
             httpGet: { path: /api/health, port: 80 }
-            initialDelaySeconds: 30
             periodSeconds: 10
             failureThreshold: 3
           resources:
