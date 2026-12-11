@@ -137,6 +137,11 @@ services:
     environment:
       MONGO_URL: mongodb://notificaciones-db:27017
       DB_NAME: notificaciones
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-alertas@ferreandina.com}
       GATEWAY_TOKEN: token-interno-ferreandina
       RABBIT_URL: amqp://rabbitmq
     depends_on:

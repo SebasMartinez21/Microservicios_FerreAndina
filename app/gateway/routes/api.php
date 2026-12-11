@@ -10,7 +10,7 @@ $servicios = 'catalogo|inventario|compras|notificaciones|reportes';
 
 Route::get('/health', fn () => ['estado' => 'ok']);
 Route::post('/auth/login', [AutenticacionController::class, 'login']);
-Route::post('/auth/recuperar', [AutenticacionController::class, 'recuperar']);
+Route::post('/auth/recuperar', [AutenticacionController::class, 'recuperar'])->middleware('throttle:5,1');
 Route::post('/auth/restablecer', [AutenticacionController::class, 'restablecer']);
 
 // Documentación (Swagger) del gateway

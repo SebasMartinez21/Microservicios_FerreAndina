@@ -6,9 +6,11 @@ use App\Models\TokenRecuperacion;
 use App\Models\TokenRevocado;
 use App\Models\Usuario;
 use Firebase\JWT\JWT;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class AutenticacionController extends Controller
@@ -72,22 +74,34 @@ class AutenticacionController extends Controller
     {
         $request->validate(['email' => 'required|email']);
 
-        $usuario = Usuario::where('correo', $request->email)->first();
+        $correo = $request->email;
+        dispatch(function () use ($correo) {
+            $usuario = Usuario::where('correo', $correo)->where('activo', true)->first();
+            if (!$usuario) {
+                return;
+            }
 
-        if ($usuario && $usuario->activo) {
             $token = Str::random(64);
-
             TokenRecuperacion::create([
                 'usuario_id' => $usuario->id,
                 'token_hash' => hash('sha256', $token),
                 'expira_en' => now()->addHour(),
             ]);
 
-            // En desarrollo el correo se escribe en los logs del gateway (MAIL_MAILER=log)
-            Mail::raw("Tu código para restablecer la contraseña es: $token\nVence en una hora.", function ($mensaje) use ($usuario) {
-                $mensaje->to($usuario->correo)->subject('Recuperar contraseña - FerreAndina');
-            });
-        }
+            try {
+                $respuesta = Http::withHeaders(['X-Recuperacion-Token' => config('services.microservicios.token')])
+                    ->timeout(10)
+                    ->post(config('services.microservicios.notificaciones') . '/interno/recuperacion', [
+                        'correo' => $usuario->correo,
+                        'token' => $token,
+                    ]);
+                if (!$respuesta->successful()) {
+                    Log::warning('Notificaciones no envió el correo de recuperación', ['estado' => $respuesta->status()]);
+                }
+            } catch (ConnectionException) {
+                Log::warning('Notificaciones no respondió al envío del correo de recuperación');
+            }
+        })->afterResponse();
 
         return response()->json(null, 202);
     }
