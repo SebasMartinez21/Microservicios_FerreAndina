@@ -8,6 +8,7 @@ Resumen de las 45 pruebas de carga con [Locust](https://locust.io/) (15 por inte
 - Todas las peticiones pasan por el API Gateway (RNF09). Las pruebas de Sebastián y Steven inician sesión una sola vez y comparten el token; las pruebas 01 a 03 de Felipe sí miden el login.
 - Locust marca como fallo una respuesta con código inesperado **o que tarda más de 2 s**. Por eso un fallo puede ser lento y no necesariamente un error HTTP.
 - **Criterio RNF06:** en el documento de requerimientos es "al menos el 95 % de las consultas de stock y catálogo responden en menos de 2 s con 40 usuarios concurrentes". Ese punto cae entre nuestra carga normal (20) y la pico (100). En la última columna, "Sí" significa p95 < 2 s y menos de 1 % de fallos; "p95 sí, errores no" significa p95 < 2 s pero con 1 % o más de fallos.
+- Las tablas por integrante son la corrida original, **antes** de las optimizaciones del Gateway (login con bcrypt y Apache sin límite de procesos). Lo que cambió después se resume en la última sección.
 - Se corrió en Docker Compose, en una sola máquina que también ejecutaba Locust, así que las cifras sirven para comparar entre pruebas y no como capacidad de un despliegue real.
 
 ### Felipe Giraldo (API Gateway y Catálogo)
@@ -87,14 +88,23 @@ Resultados en [`pruebas-rendimiento/sebas/resultados`](../../pruebas-rendimiento
 
 ## Análisis
 
-1. **El cuello de botella es el login, no los microservicios.** `bcrypt` consume mucha CPU y el Gateway corre sobre Apache con 150 procesos (`MaxRequestWorkers`). Con 100 usuarios iniciando sesión a la vez las peticiones hacen cola y superan los 2 s; con 300 casi todas fallan. Las demás rutas del Gateway (perfil, usuarios, productos, sin token) mantienen p95 por debajo de 150 ms incluso en estrés, así que el proxy en sí no es el problema.
+1. **El cuello de botella es el login, no los microservicios.** `bcrypt` (coste 12) consume mucha CPU y el Gateway corría sobre Apache con 150 procesos (`MaxRequestWorkers`). Con 100 usuarios iniciando sesión a la vez las peticiones hacen cola y superan los 2 s; con 300 casi todas fallan. Las demás rutas del Gateway (perfil, usuarios, productos, sin token) mantienen p95 por debajo de 150 ms incluso en estrés, así que el proxy en sí no es el problema.
 2. **Los fallos de Steven y Sebastián en consultas son un efecto del arranque.** En pico son 11 o 12 fallos (68 en la primera prueba de Steven, que corrió con todo frío) y en estrés entre 38 y 41, con p95 de 20 a 30 ms y un máximo entre 3 y 6 s. Steven comprobó que todos son respuestas de más de 2 s y ocurren en los primeros 15 s, mientras Locust sube los usuarios; después no hay ni un error más. La causa más probable es Apache (`mpm_prefork`), que crea procesos de a poco y hace esperar a las primeras peticiones. Se repite igual en MySQL y MongoDB, así que no es de ningún endpoint. No lo confirmamos con una prueba aparte.
 3. **El límite de 150 conexiones del Gateway aplana el estrés.** Con 300 usuarios y 0,5 peticiones por segundo cada uno deberían salir unas 150 req/s, pero ninguna prueba pasa de unas 74. El log del Gateway muestra `server reached MaxRequestWorkers setting`: en la práctica el estrés mide unos 150 usuarios simultáneos y no 300.
 4. **POST /api/inventario/movimientos es la operación frágil.** Con 100 y 300 usuarios hay 49 y 427 fallos. De los 427 de estrés, 205 son HTTP 500 por deadlocks de MySQL (error 1213, el `INSERT IGNORE` deja un bloqueo compartido y luego dos `UPDATE` chocan en la misma fila de stock) y 222 son respuestas de más de 2 s; la cola larga llega a 59 s. La prueba usa solo 4 productos y 3 bodegas (12 filas de stock), mucho más concentrado que el uso real. Además `guardar()` solo reintenta los conflictos de versión, no los deadlocks.
 5. **Compras (crear órdenes) sí escala.** El POST `/api/compras/ordenes-compra`, que además llama a Catálogo por REST, tuvo p95 de 38 ms en estrés y la misma tasa de fallos de las consultas (41 de 8.723).
 6. **El rendimiento de MongoDB y MySQL en consultas es parecido.** Alertas e indicadores (MongoDB, con agregaciones) tienen p95 de 21 a 31 ms, similar a proveedores y órdenes (MySQL). Con los volúmenes de datos de prueba no hay diferencia apreciable.
-7. **Límites de lo que medimos.** Los datos iniciales son pequeños (el dataset de arranque, no las 3.800 referencias del caso), todo corrió en una máquina y el rendimiento sobre Kubernetes solo se probó en una corrida corta de 2 usuarios (sin fallos). Que el p95 sea tan bajo no garantiza el mismo comportamiento con las 3.800 referencias del caso de estudio.
+7. **Límites de lo que medimos.** Los datos iniciales son pequeños (el dataset de arranque, no las 3.800 referencias del caso) y todo corrió en una máquina. En Kubernetes solo hicimos corridas cortas: 2 usuarios sin fallos en la primera prueba y, después, 100 usuarios de kardex a través de `kubectl port-forward` (8.425 solicitudes, 8 fallos, 324 ms de promedio) para ejercitar el HPA, no para medir capacidad. Que el p95 sea tan bajo no garantiza el mismo comportamiento con las 3.800 referencias del caso de estudio.
 
 ## Antes y después de la optimización
 
-La comparación de la optimización aplicada, con la misma carga, está en [`pruebas-rendimiento/comparacion-antes-despues.md`](../../pruebas-rendimiento/comparacion-antes-despues.md).
+La optimización aplicada fue en el login: Argon2id (7 MiB, 5 iteraciones) en lugar de bcrypt de coste 12, y Apache con `MaxRequestWorkers 24` y `KeepAlive Off`. Los hashes bcrypt existentes se actualizan solos en el siguiente inicio de sesión. El detalle y el comando para repetirla están en [`pruebas-rendimiento/comparacion-antes-despues.md`](../../pruebas-rendimiento/comparacion-antes-despues.md). Mismo escenario de estrés de Felipe (300 usuarios, 50/s, 2 min), mismo equipo:
+
+| Endpoint | Corrida | p50 | p95 | Fallos | req/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `POST /api/auth/login` | Antes | 6,4 s | 12,0 s | 1.586/1.592 (99,6 %) | 13,3 |
+| `POST /api/auth/login` | Después | 2,8 s | 6,0 s | 6.217/6.484 (95,9 %) | 53,9 |
+
+**El login con 300 usuarios sigue sin cumplir RNF06.** El p95 bajó a la mitad y se completan cuatro veces más solicitudes por segundo, pero 95,9 % de las solicitudes superan los 2 s (apenas 267 de 6.484 terminaron dentro del límite). No repetimos el escenario de 100 usuarios (Felipe 02), que sigue siendo la corrida original: p95 de 3,6 s y 71,8 % de fallos. La verificación de una contraseña pasó de 238,8 ms a 21,2 ms (mediana de 12 en PHP), así que el cuello restante es la cola de solicitudes en un solo Gateway con 24 procesos.
+
+**Verificación posterior a las correcciones** (Docker Compose, 3 usuarios, 30 s por prueba): Felipe (`productos`) 47 solicitudes y 0 fallos, Steven (`stock`) 45 y 0, Sebastián (`proveedores`) 43 y 0. Es una prueba de humo del funcionamiento, no una medición de capacidad.
