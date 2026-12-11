@@ -15,11 +15,13 @@ Route::post('/auth/restablecer', [AutenticacionController::class, 'restablecer']
 
 // Documentación (Swagger) del gateway
 Route::get('/docs', fn () => view('docs'));
-Route::get('/docs/openapi.yaml', fn () => response()->file(base_path('openapi.yaml'), ['Content-Type' => 'text/yaml']));
+Route::get('/docs/openapi.yaml', [ProxyController::class, 'contrato']);
 
 // La documentación (Swagger) de cada microservicio es pública
+Route::get('/{servicio}/api-docs/openapi.yaml', [ProxyController::class, 'contrato'])
+    ->where('servicio', $servicios);
 Route::get('/{servicio}/{ruta}', [ProxyController::class, 'reenviar'])
-    ->where(['servicio' => $servicios, 'ruta' => 'api-docs.*']);
+    ->where(['servicio' => $servicios, 'ruta' => 'api-docs']);
 
 Route::middleware('jwt')->group(function () use ($servicios) {
     Route::post('/auth/logout', [AutenticacionController::class, 'logout']);
