@@ -1,0 +1,69 @@
+# Volumen persistente de RabbitMQ (colas durables y mensajes pendientes)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rabbitmq-pvc
+  namespace: ferreandina
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# RabbitMQ: broker de eventos (exchange ferreandina.events)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: ferreandina
+  labels: { app: rabbitmq }
+spec:
+  replicas: 1
+  # Recreate: el volumen es ReadWriteOnce, así que nunca puede haber dos RabbitMQ a la vez
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: rabbitmq }
+  template:
+    metadata:
+      labels: { app: rabbitmq }
+    spec:
+      # RabbitMQ guarda los datos en una carpeta con el nombre del nodo (rabbit@<hostname>);
+      # sin un hostname fijo, cada pod nuevo ignoraría los datos del anterior
+      hostname: rabbitmq
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:3-management
+          ports:
+            - { name: amqp, containerPort: 5672 }
+            - { name: panel, containerPort: 15672 }
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/rabbitmq
+          readinessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: 5672 }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: datos
+          persistentVolumeClaim:
+            claimName: rabbitmq-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-svc
+  namespace: ferreandina
+spec:
+  selector: { app: rabbitmq }
+  ports:
+    - { name: amqp, port: 5672, targetPort: 5672 }
+    - { name: panel, port: 15672, targetPort: 15672 }

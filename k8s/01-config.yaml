@@ -1,0 +1,30 @@
+# Configuración compartida por los microservicios (equivale a los "environment" del docker-compose).
+# En Kubernetes cada servicio se llama <nombre>-svc, por eso cambian las URLs.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ferreandina-config
+  namespace: ferreandina
+data:
+  CATALOGO_URL: http://catalogo-svc:3000
+  INVENTARIO_URL: http://inventario-svc:3000
+  COMPRAS_URL: http://compras-svc:3000
+  NOTIFICACIONES_URL: http://notificaciones-svc:3000
+  REPORTES_URL: http://reportes-svc:3000
+  RABBIT_URL: amqp://rabbitmq-svc
+  DB_USER: root
+  PORT: "3000"
+---
+# Datos sensibles. Son los mismos valores de desarrollo del docker-compose;
+# en un entorno real se cambian y no se suben al repositorio.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ferreandina-secret
+  namespace: ferreandina
+type: Opaque
+stringData:
+  DB_PASSWORD: root
+  GATEWAY_TOKEN: token-interno-ferreandina
+  JWT_SECRET: clave-de-desarrollo-ferreandina-jwt-2026
+  APP_KEY: base64:oR4vk/uGuxn1PetfJt5Was9o/ykCTZpb51dOpSt7Rc0=

@@ -58,6 +58,7 @@ Microservicios_FerreAndina/
 │   ├── entrega-1/               # Investigación del estado del arte y requerimientos (RF y RNF)
 │   ├── entrega-2/               # Diagrama de arquitectura, modelos ER y diseño de eventos
 │   └── contratos-api/           # 6 contratos OpenAPI 3.0.3 validados (*-openapi.yaml)
+├── k8s/                         # Manifiestos de Kubernetes (Deployments, Services, ConfigMap, Secret, PVC, HPA)
 └── pruebas-rendimiento/         # Suites de 15 pruebas de rendimiento en Locust por integrante
     ├── felipe/                  # Pruebas de API Gateway y Catálogo
     ├── steven/                  # Pruebas de Inventario
@@ -134,4 +135,95 @@ Al levantar el sistema se cargan automáticamente usuarios, roles, categorías, 
 
    # Panel de indicadores ejecutivos (solo ADMIN)
    curl http://localhost:8000/api/reportes/indicadores -H "Authorization: Bearer <TOKEN>"
+   ```
+
+---
+
+## 5. Despliegue en Kubernetes (minikube)
+
+Los manifiestos están en `k8s/` y reproducen lo mismo que el `docker-compose.yml`, pero en un clúster:
+
+| Archivo | Contenido |
+| :------ | :-------- |
+| `00-namespace.yaml` | Namespace `ferreandina` para todo el sistema. |
+| `01-config.yaml` | `ConfigMap` con las URLs internas (`*-svc`) y `Secret` con contraseñas, `GATEWAY_TOKEN`, `JWT_SECRET` y `APP_KEY`. |
+| `02-rabbitmq.yaml` | `PersistentVolumeClaim` de RabbitMQ, su `Deployment` y su `Service` (`rabbitmq-svc`, puertos 5672 y 15672). |
+| `10-gateway.yaml` … `15-reportes.yaml` | Por servicio: `PersistentVolumeClaim` de su base, `Deployment` y `Service` de la base (`*-db-svc`), `Deployment` del microservicio con *readiness* y *liveness probes* en `/health` y su `Service` (`*-svc`). |
+| `20-hpa-inventario.yaml` | `HorizontalPodAutoscaler` de Inventario: de 1 a 5 pods cuando la CPU promedio pasa del 50 %. |
+| `construir-imagenes.sh` | Construye las 6 imágenes dentro de minikube (`minikube image build`) con la etiqueta `ferreandina/<servicio>:1.0`. |
+| `desplegar.sh` | Carga los `init.sql` como ConfigMap, aplica todos los manifiestos y espera a que los pods estén listos. |
+
+**Redes:** solo el Gateway es `NodePort` (puerto `30080`); los microservicios, las bases y RabbitMQ son `ClusterIP` y solo se ven dentro del clúster.
+**Volúmenes:** cada base de datos y RabbitMQ tienen su `PersistentVolumeClaim` de 1 Gi, así que los datos y las colas durables con sus mensajes pendientes sobreviven si el pod se reinicia.
+**Escalado:** Inventario no fija `replicas`; el HPA decide cuántos pods hay.
+
+### 5.1 Desplegar
+
+Requisitos: [minikube](https://minikube.sigs.k8s.io/docs/start/), `kubectl` y Docker. Todo se ejecuta desde la **raíz del repositorio**.
+
+```bash
+# 1. Iniciar el clúster y activar metrics-server (lo necesita el HPA)
+minikube start --cpus=4 --memory=6g
+minikube addons enable metrics-server
+
+# 2. Construir las imágenes dentro de minikube (no hace falta subirlas a un registro)
+./k8s/construir-imagenes.sh
+
+# 3. Desplegar (la primera vez tarda unos minutos mientras MySQL ejecuta los init.sql)
+./k8s/desplegar.sh
+
+# 4. Obtener la URL del Gateway
+minikube service gateway-svc -n ferreandina --url
+```
+
+Con la URL del paso 4 (por ejemplo `http://192.168.49.2:30080`) se usa la API igual que en Docker: `<URL>/api/auth/login`, `<URL>/api/docs`, etc.
+En Windows o macOS con el driver de Docker, `minikube service` abre un túnel y muestra una URL tipo `http://127.0.0.1:<puerto>`; hay que dejar esa terminal abierta.
+
+Comandos útiles:
+
+```bash
+kubectl get pods,svc,pvc,hpa -n ferreandina                       # Estado general
+kubectl logs -n ferreandina deploy/inventario -f                   # Logs de un servicio
+kubectl port-forward -n ferreandina svc/rabbitmq-svc 15672:15672   # Panel de RabbitMQ en http://localhost:15672
+kubectl delete namespace ferreandina                               # Borrar todo (incluidos los datos)
+```
+
+> Si `./k8s/construir-imagenes.sh` responde `Permiso denegado`, darle permiso de ejecución con `chmod +x k8s/*.sh` o ejecutarlo con `bash k8s/construir-imagenes.sh`.
+>
+> Si se cambia el código de un servicio, volver a construir su imagen y reiniciar sus pods (con la misma etiqueta, los pods en ejecución no toman la imagen nueva por sí solos):
+> ```bash
+> minikube image build -t ferreandina/<servicio>:1.0 -f app/<servicio>/Dockerfile .
+> kubectl rollout restart deploy/<servicio> -n ferreandina
+> ```
+
+### 5.2 Demostrar el escalado de Inventario
+
+1. En una terminal, observar el HPA y los pods:
+
+   ```bash
+   kubectl get hpa inventario-hpa -n ferreandina -w
+   ```
+
+   Al inicio debe mostrar `cpu: 1%/50%` (o `<unknown>` el primer minuto, mientras metrics-server recoge datos) y `REPLICAS 1`.
+
+2. En otra terminal, generar carga contra Inventario desde dentro del clúster:
+
+   ```bash
+   kubectl run carga -n ferreandina --image=busybox:1.36 --restart=Never -- sh -c \
+     'while true; do wget -q -O /dev/null --header "X-Gateway-Token: token-interno-ferreandina" http://inventario-svc:3000/kardex?productoId=1; done'
+   ```
+
+   También sirven las pruebas de Locust de `pruebas-rendimiento/steven`, apuntando `--host` a la URL del Gateway.
+
+3. En uno o dos minutos la CPU pasa del 50 % y el HPA sube las réplicas (2, 3… hasta 5). Se comprueba con:
+
+   ```bash
+   kubectl get pods -n ferreandina -l app=inventario
+   kubectl describe hpa inventario-hpa -n ferreandina    # La sección Events muestra "New size: N"
+   ```
+
+4. Detener la carga y ver cómo vuelve a 1 pod (unos 60 s después de bajar la CPU):
+
+   ```bash
+   kubectl delete pod carga -n ferreandina
    ```

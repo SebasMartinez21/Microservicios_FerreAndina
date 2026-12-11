@@ -1,0 +1,126 @@
+# Volumen persistente de la base de datos (equivale al volumen datos-reportes del compose)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reportes-db-pvc
+  namespace: ferreandina
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Base de datos MongoDB de Reportes
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reportes-db
+  namespace: ferreandina
+  labels: { app: reportes-db }
+spec:
+  replicas: 1
+  # Recreate: el volumen es ReadWriteOnce, así que nunca puede haber dos MongoDB a la vez
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: reportes-db }
+  template:
+    metadata:
+      labels: { app: reportes-db }
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:7
+          ports:
+            - containerPort: 27017
+          volumeMounts:
+            - name: datos
+              mountPath: /data/db
+          readinessProbe:
+            exec:
+              command: ["mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 27017 }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+      volumes:
+        - name: datos
+          persistentVolumeClaim:
+            claimName: reportes-db-pvc
+---
+# Nombre interno de la base: reportes-db-svc:27017. Solo se ve dentro del clúster
+apiVersion: v1
+kind: Service
+metadata:
+  name: reportes-db-svc
+  namespace: ferreandina
+spec:
+  selector: { app: reportes-db }
+  ports:
+    - port: 27017
+      targetPort: 27017
+---
+# Reportes (Express + MongoDB)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reportes
+  namespace: ferreandina
+  labels: { app: reportes }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: reportes }
+  template:
+    metadata:
+      labels: { app: reportes }
+    spec:
+      # Equivale al depends_on del compose: no arranca hasta que la base acepta conexiones
+      initContainers:
+        - name: esperar-bd
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z reportes-db-svc 27017; do echo 'Esperando reportes-db-svc...'; sleep 2; done"]
+      containers:
+        - name: reportes
+          image: ferreandina/reportes:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef: { name: ferreandina-config }
+          env:
+            - { name: MONGO_URL, value: "mongodb://reportes-db-svc:27017" }
+            - { name: DB_NAME, value: reportes }
+            - name: GATEWAY_TOKEN
+              valueFrom:
+                secretKeyRef: { name: ferreandina-secret, key: GATEWAY_TOKEN }
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 3000 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+---
+# Nombre interno: http://reportes-svc:3000 (lo usan el Gateway y los demás servicios)
+apiVersion: v1
+kind: Service
+metadata:
+  name: reportes-svc
+  namespace: ferreandina
+spec:
+  type: ClusterIP
+  selector: { app: reportes }
+  ports:
+    - port: 3000
+      targetPort: 3000
