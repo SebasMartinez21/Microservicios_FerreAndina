@@ -21,9 +21,9 @@ class Usuario extends Authenticatable
     }
 
     // Laravel busca la contraseña en "password"; aquí la columna se llama "contrasena_hash"
-    public function getAuthPassword()
+    public function getAuthPasswordName()
     {
-        return $this->contrasena_hash;
+        return 'contrasena_hash';
     }
 
     public function rol()
