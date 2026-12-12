@@ -640,6 +640,24 @@ const TIPOS_MOVIMIENTO_MANUAL: Array<{ value: TipoMovimientoManual; label: strin
   { value: 'TRASLADO', label: 'Traslado' },
 ]
 
+function generarIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16)
+    crypto.getRandomValues(bytes)
+    bytes[6] = (bytes[6] & 0x0f) | 0x40
+    bytes[8] = (bytes[8] & 0x3f) | 0x80
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
+  })
+}
+
 function MovimientosTab({ bodegas, productos, bodegaMap, productoMap }: SharedProps) {
   const [tipo, setTipo] = useState<TipoMovimientoManual>('ENTRADA')
   const [productoId, setProductoId] = useState<number>(() => productos[0]?.id ?? 0)
@@ -647,7 +665,7 @@ function MovimientosTab({ bodegas, productos, bodegaMap, productoMap }: SharedPr
   const [bodegaOrigenId, setBodegaOrigenId] = useState<number>(() => bodegas[0]?.id ?? 0)
   const [bodegaDestinoId, setBodegaDestinoId] = useState<number>(() => bodegas[1]?.id ?? bodegas[0]?.id ?? 0)
   const [motivo, setMotivo] = useState('')
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
+  const [idempotencyKey, setIdempotencyKey] = useState(generarIdempotencyKey)
 
   const [enviando, setEnviando] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -748,7 +766,7 @@ function MovimientosTab({ bodegas, productos, bodegaMap, productoMap }: SharedPr
       setFeedbackOk(mov)
       setMotivo('')
       setCantidad('1')
-      setIdempotencyKey(crypto.randomUUID())
+      setIdempotencyKey(generarIdempotencyKey())
       setPagina(1)
       recargarHistorial()
     } catch (err) {
