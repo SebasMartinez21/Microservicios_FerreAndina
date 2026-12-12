@@ -1,5 +1,5 @@
 # Levanta todo el sistema desde esta carpeta (app/): docker compose up --build
-# Solo el gateway publica un puerto (8000); los microservicios no se ven desde afuera.
+# El gateway (8000) y el frontend (3000) publican puertos; los microservicios no se ven desde afuera.
 
 name: ferreandina
 
@@ -169,6 +169,18 @@ services:
     image: mongo:7
     volumes:
       - datos-reportes:/data/db
+
+  # Frontend web (React + Vite servido con Nginx)
+  frontend:
+    build:
+      context: ..
+      dockerfile: app/frontend-ferreandina/Dockerfile
+    ports:
+      - "3000:80"
+    environment:
+      GATEWAY_UPSTREAM: gateway:80
+    depends_on:
+      - gateway
 
   # RabbitMQ (eventos entre servicios)
   rabbitmq:

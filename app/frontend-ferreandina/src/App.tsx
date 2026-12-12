@@ -1,11 +1,31 @@
+import { Suspense, lazy } from 'react'
+import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/useAuth'
+import { AlertasPage } from './pages/AlertasPage'
+import { CatalogoPage } from './pages/CatalogoPage'
+import { ComprasPage } from './pages/ComprasPage'
+import { InventarioPage } from './pages/InventarioPage'
 import { LoginPage } from './pages/LoginPage'
-import { ModulePlaceholder } from './pages/ModulePlaceholder'
+import { UsuariosPage } from './pages/UsuariosPage'
 
-function RutaProtegida({ soloAdmin = false, children }: { soloAdmin?: boolean; children: React.ReactNode }) {
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((mod) => ({ default: mod.DashboardPage })),
+)
+
+function CargandoModulo() {
+  return (
+    <div className="flex min-h-[240px] items-center justify-center rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-8">
+      <p className="font-mono-tabular text-xs uppercase tracking-wider text-[var(--color-ink-subtle)]">
+        Cargando panel analítico y mapa 3D...
+      </p>
+    </div>
+  )
+}
+
+function RutaProtegida({ soloAdmin = false, children }: { soloAdmin?: boolean; children: ReactNode }) {
   const { usuario, cargando, esAdmin } = useAuth()
 
   if (cargando) {
@@ -47,86 +67,21 @@ export default function App() {
               path="/dashboard"
               element={
                 <RutaProtegida soloAdmin>
-                  <ModulePlaceholder
-                    titulo="Dashboard Bento Grid y Mapa 3D de Bodegas"
-                    servicio="Reportes + Inventario + Catálogo"
-                    endpoints={[
-                      'GET /api/reportes/indicadores',
-                      'GET /api/reportes/valorizacion',
-                      'GET /api/reportes/rotacion',
-                      'GET /api/inventario/bodegas/{bodegaId}/stock',
-                    ]}
-                  />
+                  <Suspense fallback={<CargandoModulo />}>
+                    <DashboardPage />
+                  </Suspense>
                 </RutaProtegida>
               }
             />
-            <Route
-              path="/inventario"
-              element={
-                <ModulePlaceholder
-                  titulo="Inventario, Movimientos, Kardex y Reabastecimiento (RF16)"
-                  servicio="Inventario"
-                  endpoints={[
-                    'GET /api/inventario/bodegas',
-                    'POST /api/inventario/movimientos',
-                    'GET /api/inventario/kardex',
-                    'POST /api/inventario/devoluciones',
-                    'GET /api/inventario/sugerencias-reabastecimiento',
-                  ]}
-                />
-              }
-            />
-            <Route
-              path="/catalogo"
-              element={
-                <ModulePlaceholder
-                  titulo="Catálogo de Productos y Categorías"
-                  servicio="Catálogo"
-                  endpoints={[
-                    'GET /api/catalogo/productos',
-                    'POST /api/catalogo/productos',
-                    'GET /api/catalogo/categorias?arbol=true',
-                  ]}
-                />
-              }
-            />
-            <Route
-              path="/compras"
-              element={
-                <ModulePlaceholder
-                  titulo="Proveedores, Órdenes de Compra y Recepciones"
-                  servicio="Compras"
-                  endpoints={[
-                    'GET /api/compras/proveedores',
-                    'GET /api/compras/ordenes-compra',
-                    'POST /api/compras/ordenes-compra/{ordenId}/recepciones',
-                  ]}
-                />
-              }
-            />
-            <Route
-              path="/alertas"
-              element={
-                <ModulePlaceholder
-                  titulo="Alertas de Stock y Preferencias de Notificación"
-                  servicio="Notificaciones"
-                  endpoints={[
-                    'GET /api/notificaciones/alertas',
-                    'POST /api/notificaciones/alertas/{id}/atender',
-                    'GET/PUT /api/notificaciones/preferencias',
-                  ]}
-                />
-              }
-            />
+            <Route path="/inventario" element={<InventarioPage />} />
+            <Route path="/catalogo" element={<CatalogoPage />} />
+            <Route path="/compras" element={<ComprasPage />} />
+            <Route path="/alertas" element={<AlertasPage />} />
             <Route
               path="/usuarios"
               element={
                 <RutaProtegida soloAdmin>
-                  <ModulePlaceholder
-                    titulo="Gestión de Usuarios y Roles"
-                    servicio="API Gateway"
-                    endpoints={['GET /api/usuarios', 'POST /api/usuarios', 'PUT /api/usuarios/{id}/rol']}
-                  />
+                  <UsuariosPage />
                 </RutaProtegida>
               }
             />
