@@ -1,0 +1,78 @@
+/* Arquitectura de tokens en 3 capas: Primitivos -> Semánticos -> Componentes
+ * Dirección estética: Industrial / Técnico de precisión (FerreAndina S.A.S.)
+ */
+
+:root {
+  /* === 1. PRIMITIVOS === */
+  --fa-slate-50: #f8fafc;
+  --fa-slate-100: #f1f5f9;
+  --fa-slate-200: #e2e8f0;
+  --fa-slate-300: #cbd5e1;
+  --fa-slate-400: #94a3b8;
+  --fa-slate-500: #64748b;
+  --fa-slate-600: #475569;
+  --fa-slate-700: #334155;
+  --fa-slate-800: #1e293b;
+  --fa-slate-900: #0f172a;
+  --fa-slate-950: #020617;
+
+  --fa-emerald-50: #ecfdf5;
+  --fa-emerald-600: #059669;
+  --fa-emerald-700: #047857;
+
+  --fa-amber-50: #fffbeb;
+  --fa-amber-600: #d97706;
+  --fa-amber-700: #b45309;
+
+  --fa-red-50: #fef2f2;
+  --fa-red-600: #dc2626;
+  --fa-red-700: #b91c1c;
+
+  --fa-white: #ffffff;
+
+  /* Tipografía */
+  --fa-font-sans: 'Fira Sans', system-ui, -apple-system, sans-serif;
+  --fa-font-mono: 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+  --fa-font-display: 'Chakra Petch', 'Fira Sans', sans-serif;
+
+  /* Curvas de movimiento (emil-design-eng) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-fast: 140ms;
+  --duration-base: 200ms;
+  --duration-drawer: 260ms;
+
+  /* === 2. SEMÁNTICOS === */
+  --color-bg: var(--fa-slate-50);
+  --color-surface: var(--fa-white);
+  --color-surface-muted: var(--fa-slate-100);
+  --color-surface-dark: var(--fa-slate-900);
+
+  --color-ink: var(--fa-slate-900);
+  --color-ink-muted: var(--fa-slate-600);
+  --color-ink-subtle: var(--fa-slate-500);
+  --color-ink-inverse: var(--fa-white);
+
+  --color-primary: var(--fa-slate-800);
+  --color-primary-hover: var(--fa-slate-900);
+  --color-border: var(--fa-slate-200);
+  --color-border-strong: var(--fa-slate-300);
+  --color-ring: var(--fa-slate-700);
+
+  /* Estados funcionales de inventario */
+  --color-stock-ok: var(--fa-emerald-600);
+  --color-stock-ok-bg: var(--fa-emerald-50);
+  --color-stock-warn: var(--fa-amber-600);
+  --color-stock-warn-bg: var(--fa-amber-50);
+  --color-stock-crit: var(--fa-red-600);
+  --color-stock-crit-bg: var(--fa-red-50);
+
+  /* === 3. COMPONENTES === */
+  --sidebar-width: 244px;
+  --topbar-height: 56px;
+  --bottom-nav-height: 60px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
