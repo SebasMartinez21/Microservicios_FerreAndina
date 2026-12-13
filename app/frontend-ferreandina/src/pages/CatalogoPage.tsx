@@ -1127,7 +1127,7 @@ export function CatalogoPage() {
                       onChange={(e) => setNuevoProvPrincipal(e.target.checked)}
                       className="h-4 w-4 rounded border-[var(--color-border-strong)]"
                     />
-                    Marcar como proveedor principal para órdenes sugeridas (RF16)
+                    Marcar como proveedor principal para órdenes sugeridas
                   </label>
                 </form>
               )}

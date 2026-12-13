@@ -231,7 +231,7 @@ export function UsuariosPage() {
             Usuarios y Roles
           </h1>
           <p className="text-xs text-[var(--color-ink-muted)]">
-            Control de acceso al sistema (RF07): creación, asignación de roles y activación de cuentas.
+            Control de acceso al sistema: creación, asignación de roles y activación de cuentas.
           </p>
         </div>
 

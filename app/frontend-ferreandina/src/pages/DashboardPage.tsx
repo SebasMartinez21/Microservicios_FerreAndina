@@ -495,7 +495,7 @@ export function DashboardPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="dark">ADMIN</Badge>
               <span className="font-mono-tabular text-[11px] uppercase tracking-wider text-[var(--color-ink-subtle)]">
-                RF11 · RF14 · RF16 · EJE CAFETERO
+                EJE CAFETERO
               </span>
             </div>
             <h2 className="font-brand mt-0.5 truncate text-lg font-bold tracking-tight text-[var(--color-ink)]">
@@ -818,7 +818,7 @@ export function DashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
             <div>
               <h2 className="font-brand text-sm font-bold tracking-tight text-[var(--color-ink)]">
-                Valorización de Inventario (RF11)
+                Valorización de Inventario
               </h2>
               <p className="text-xs text-[var(--color-ink-muted)]">
                 Capital valorizado:{' '}
@@ -927,7 +927,7 @@ export function DashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
             <div>
               <h2 className="font-brand text-sm font-bold tracking-tight text-[var(--color-ink)]">
-                Rotación de Productos (RF14)
+                Rotación de Productos
               </h2>
               <p className="font-mono-tabular text-[11px] text-[var(--color-ink-muted)]">
                 {rotacion ? `${rotacion.desde} → ${rotacion.hasta} · Top 8` : 'Top 8 referencias'}

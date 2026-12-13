@@ -101,7 +101,7 @@ export function AppShell() {
               Ferre<span className="text-blue-600">Andina</span>
             </p>
             <p className="font-mono-tabular text-[10px] uppercase tracking-wider text-[var(--color-ink-subtle)]">
-              MZL · PER · ARM
+              MZL | PER | ARM
             </p>
           </div>
         </div>

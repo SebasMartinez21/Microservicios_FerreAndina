@@ -1658,7 +1658,7 @@ function SugerenciasTab({ bodegaMap, productoMap, esAdmin }: SharedProps) {
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
-          <h2 className="text-base font-semibold text-[var(--color-ink)]">Sugerencias de reabastecimiento (RF16)</h2>
+          <h2 className="text-base font-semibold text-[var(--color-ink)]">Sugerencias de reabastecimiento</h2>
           <p className="text-xs text-[var(--color-ink-muted)]">
             Traslados internos sugeridos y órdenes de compra derivadas.
           </p>

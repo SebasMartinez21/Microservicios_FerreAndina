@@ -524,7 +524,7 @@ export function ComprasPage() {
             Compras y Proveedores
           </h1>
           <p className="text-xs text-[var(--color-ink-muted)]">
-            Gestión de órdenes de compra (manuales y sugeridas RF16), recepciones y directorio de proveedores.
+            Gestión de órdenes de compra (manuales y sugeridas), recepciones y directorio de proveedores.
           </p>
         </div>
       </div>
@@ -583,7 +583,7 @@ export function ComprasPage() {
                   >
                     <option value="">Todos</option>
                     <option value="MANUAL">Manual</option>
-                    <option value="SUGERIDA">Sugerida (RF16)</option>
+                    <option value="SUGERIDA">Sugerida</option>
                   </select>
                 </label>
 
@@ -690,7 +690,7 @@ export function ComprasPage() {
                               {o.origen === 'SUGERIDA' ? (
                                 <Badge tone="warn">
                                   <Sparkles className="h-3 w-3" aria-hidden="true" />
-                                  Sugerida RF16
+                                  Sugerida
                                 </Badge>
                               ) : (
                                 <Badge tone="neutral">Manual</Badge>
@@ -1147,7 +1147,7 @@ export function ComprasPage() {
                 {detalleOrden?.origen === 'SUGERIDA' && (
                   <Badge tone="warn">
                     <Sparkles className="h-3 w-3" aria-hidden="true" />
-                    Sugerida RF16
+                    Sugerida
                   </Badge>
                 )}
               </div>
