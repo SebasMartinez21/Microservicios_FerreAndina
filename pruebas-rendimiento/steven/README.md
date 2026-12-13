@@ -37,10 +37,14 @@ simulados comparten el token. Si cada usuario iniciara sesión, en estrés falla
    O una sola, con el comando de la tabla. Cada prueba deja sus CSV en `resultados/`.
 5. Ver los resultados listos para pegar en la tabla: `python3 resumen.py`
 
+Para guardar otra corrida sin pisar `resultados/`, se le pasa la carpeta de salida al script:
+`./correr_todas.sh resultados-despues`. Después, `python3 comparar.py` muestra cada prueba antes y después
+(lee `resultados/` y `resultados-despues/`).
+
 Las pruebas 13 a 15 registran entradas de 1 unidad, así que suben el stock y alargan el kardex.
 Por eso van de últimas. Para repetir las demás con los mismos datos, volver al paso 1.
 
-En el repositorio solo se guardan los archivos `NN_stats.csv`. Los demás CSV que genera Locust
+En el repositorio solo se guardan los archivos `NN_stats.csv` (de `resultados/` y de `resultados-despues/`). Los demás CSV que genera Locust
 (`_failures`, `_exceptions` y `_stats_history`)
 se ignoran.
 
@@ -128,3 +132,59 @@ Esto coincide con el límite de 150 conexiones del gateway. Con este endpoint la
 petición ocupa la conexión más tiempo: llama a Catálogo, hace la transacción y publica en RabbitMQ.
 El pool de MySQL de Inventario usa el valor por defecto de `mysql2` (10 conexiones), que también puede
 sumar espera. Con estos datos no se puede separar cuánto aporta cada uno.
+
+## Optimización: deadlock en el registro de movimientos
+
+La tabla de arriba es la corrida **antes** del arreglo. Después se corrigieron los deadlocks de `POST /movimientos`
+y se repitieron las 15 pruebas con `./correr_todas.sh resultados-despues`.
+
+### Qué se cambió
+
+- **Bloqueo pesimista en vez de optimista** ([stock.js](../../app/inventario/src/modelos/stock.js)). La nueva
+  función `Stock.bloquear()` hace `INSERT ... ON DUPLICATE KEY UPDATE version = version`, que crea la fila si no
+  existe y, si existe, toma de una vez el bloqueo **exclusivo**. Luego lee el saldo con `SELECT ... FOR UPDATE`.
+  Así, dos movimientos sobre la misma fila ya no comparten un bloqueo que después no pueden subir: el segundo
+  espera a que el primero haga commit. El `UPDATE` ya no compara `version`, porque con la fila bloqueada nadie
+  puede cambiarla en medio.
+- **Traslados en orden** ([movimientos.js](../../app/inventario/src/servicios/movimientos.js)). Un `TRASLADO`
+  bloquea sus dos filas de menor a mayor `bodegaId`, para que un traslado A→B y otro B→A no se esperen entre sí.
+- **Reintento del deadlock.** Si MySQL igual corta la transacción con `ER_LOCK_DEADLOCK` (1213), `guardar()` la
+  repite hasta 5 veces, esperando un poco más en cada intento y con algo de azar.
+- **Idempotency-Key repetida.** Cuando dos peticiones con la misma clave chocan, el movimiento ganador se busca
+  después de soltar la conexión. Si se busca antes, con 10 o más peticiones con la misma clave se agota el pool
+  de `mysql2` y el servicio se cuelga.
+
+Las respuestas HTTP no cambiaron (201, 200 con clave repetida, 409 `STOCK_INSUFICIENTE` y 409 `CONFLICTO_CONCURRENCIA`).
+También se verificó con 300 movimientos simultáneos llamando directo al servicio: antes daba 29 deadlocks y
+después ninguno, y cada saldo de `stock` coincide con la suma del kardex.
+
+### Resultados antes y después (`python3 comparar.py`)
+
+Solo las pruebas del registro de movimientos; las consultas (01 a 12) no cambiaron de comportamiento y quedaron
+con 0% de error.
+
+| # | Usuarios | Corrida | p50 | p95 | Fallos / peticiones | req/s |
+| --- | --- | --- | --- | --- | --- | --- |
+| 13 | 20 | Antes | 38 ms | 52 ms | 1 / 574 (0.2%) | 9.7 |
+| 13 | 20 | Después | 39 ms | 50 ms | 0 / 565 (0.0%) | 9.6 |
+| 14 | 100 | Antes | 35 ms | 53 ms | 49 / 2798 (1.8%) | 47.4 |
+| 14 | 100 | Después | 36 ms | 48 ms | 0 / 2830 (0.0%) | 47.9 |
+| 15 | 300 | Antes | 35 ms | 57 ms | 427 / 8827 (4.8%) | 74.0 |
+| 15 | 300 | Después | 37 ms | 2200 ms | 845 / 15673 (5.4%) | 131.5 |
+
+| Prueba 15 | HTTP 500 | Más de 2 s |
+| --- | --- | --- |
+| Antes | 205 | 222 |
+| Después | **0** | 845 |
+
+- **Los deadlocks desaparecieron.** No hubo ningún HTTP 500 en las tres pruebas, y en el log de Inventario no
+  aparece ni un reintento por deadlock. Con 20 y 100 usuarios la tasa de error bajó a 0%.
+- **En estrés los fallos que quedan son del gateway.** Los 845 fallos de la prueba 15 son todos respuestas de más
+  de 2 s. En MySQL de Inventario la espera más larga por un bloqueo fue de 557 ms (34 ms en promedio), así que no
+  explican respuestas de 3 a 4 s. El log del gateway vuelve a mostrar `server reached MaxRequestWorkers setting`
+  justo cuando empiezan los fallos, y la prueba se congela en ráfagas de unos 10 s.
+- **La carga en estrés no fue la misma.** En la corrida después, las pruebas de 300 usuarios llegaron a unas
+  146 req/s (lo esperado para 300 usuarios), contra 74 req/s en la de antes. Pasa también en las consultas, que el
+  arreglo no toca, así que la diferencia es del entorno y no de Inventario. La prueba 15 recibió 1.8 veces más
+  peticiones que antes y aun así no dio ningún HTTP 500; por eso su porcentaje no se puede comparar directamente.
+- El siguiente límite es `MaxRequestWorkers` de Apache en el gateway, que queda fuera de Inventario.

@@ -4,6 +4,8 @@ Proyecto de Final de **Ingeniería de Software II** (Universidad Nacional de Col
 Sistema de gestión de inventarios multi-bodega (Manizales, Pereira y Armenia) para la distribuidora mayorista de ferretería **FerreAndina S.A.S.**, diseñado bajo una arquitectura de microservicios con persistencia políglota e independiente por servicio, comunicación híbrida (REST síncrono y eventos asíncronos con RabbitMQ) y un **API Gateway propio** como único punto de entrada.
 
 > **Rendimiento del login:** la comparación antes y después de la optimización está en [`pruebas-rendimiento/comparacion-antes-despues.md`](pruebas-rendimiento/comparacion-antes-despues.md): con 300 usuarios mejoró, pero sigue por encima de los 2 s de RNF06.
+>
+> **Rendimiento de Inventario:** el registro de movimientos (`POST /api/inventario/movimientos`) ya no falla por bloqueos mutuos (deadlocks) de MySQL. El análisis y la comparación antes y después están en [`pruebas-rendimiento/steven/README.md`](pruebas-rendimiento/steven/README.md#optimización-deadlock-en-el-registro-de-movimientos).
 
 ### Equipo de Desarrollo
 
@@ -21,7 +23,7 @@ Todas las peticiones externas ingresan únicamente por el **API Gateway** (`http
 | :----------------------- | :------------------- | :------------ | :---------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------- |
 | **API Gateway**    | Laravel 11 (PHP 8.2) | MySQL 8.0     | Punto único de entrada (proxy), autenticación JWT, gestión de usuarios, roles y recuperación de contraseña.                                | RF07, RF08, RNF07, RNF09           |
 | **Catálogo**      | Node.js + Express    | MySQL 8.0     | Gestión de productos, categorías y subcategorías, búsqueda/filtrado, costo de referencia y asociación producto–proveedor.                 | RF01, RF02, RF12                   |
-| **Inventario**     | Node.js + Express    | MySQL 8.0     | Gestión de bodegas, control de stock con bloqueo optimista (`version`), movimientos, kardex, devoluciones y sugerencias de reabastecimiento. | RF04, RF05, RF10, RF13, RF15, RF16 |
+| **Inventario**     | Node.js + Express    | MySQL 8.0     | Gestión de bodegas, control de stock con bloqueo pesimista por fila (`SELECT ... FOR UPDATE`), movimientos, kardex, devoluciones y sugerencias de reabastecimiento. | RF04, RF05, RF10, RF13, RF15, RF16 |
 | **Compras**        | Node.js + Express    | MySQL 8.0     | Gestión de proveedores, órdenes de compra (manuales y sugeridas en borrador) y recepción parcial o total de mercancía.                      | RF03, RF06, RF16                   |
 | **Notificaciones** | Node.js + Express    | MongoDB 7     | Alertas de stock bajo, traslados sugeridos y órdenes sugeridas (en interfaz y por correo con reintentos) y preferencias por usuario.           | RF09, RF16                         |
 | **Reportes**       | Node.js + Express    | MongoDB 7     | Modelo de lectura alimentado por eventos: existencias actuales, valorización del inventario, rotación y panel de indicadores (dashboard).     | RF11, RF14                         |
@@ -181,11 +183,12 @@ Los manifiestos están en `k8s/` y reproducen lo mismo que el `docker-compose.ym
 | `01-config.yaml` | `ConfigMap` con las URLs internas (`*-svc`) y `Secret` con contraseñas, `GATEWAY_TOKEN`, `JWT_SECRET` y `APP_KEY`. |
 | `02-rabbitmq.yaml` | `PersistentVolumeClaim` de RabbitMQ, su `Deployment` y su `Service` (`rabbitmq-svc`, puertos 5672 y 15672). |
 | `10-gateway.yaml` … `15-reportes.yaml` | Por servicio: `PersistentVolumeClaim` de su base, `Deployment` y `Service` de la base (`*-db-svc`), `Deployment` del microservicio con *readiness* y *liveness probes* en `/health` y su `Service` (`*-svc`). |
+| `16-frontend.yaml` | `Deployment` del frontend (React + Vite servido con Nginx, que reenvía `/api` a `gateway-svc`) y su `Service` `frontend-svc` (`NodePort` 30081). |
 | `20-hpa-inventario.yaml` | `HorizontalPodAutoscaler` de Inventario: de 1 a 5 pods cuando la CPU promedio pasa del 50 %. |
-| `construir-imagenes.sh` | Construye las 6 imágenes dentro de minikube (`minikube image build`) con la etiqueta `ferreandina/<servicio>:1.0`. |
+| `construir-imagenes.sh` | Construye las 6 imágenes de los servicios y la del frontend dentro de minikube (`minikube image build`) con la etiqueta `ferreandina/<servicio>:1.0`. |
 | `desplegar.sh` | Carga los `init.sql` como ConfigMap, aplica todos los manifiestos y espera a que los pods estén listos. |
 
-**Redes:** solo el Gateway es `NodePort` (puerto `30080`); los microservicios, las bases y RabbitMQ son `ClusterIP` y solo se ven dentro del clúster.
+**Redes:** solo el Gateway (puerto `30080`) y el frontend (puerto `30081`) son `NodePort`; los microservicios, las bases y RabbitMQ son `ClusterIP` y solo se ven dentro del clúster.
 **Volúmenes:** cada base de datos y RabbitMQ tienen su `PersistentVolumeClaim` de 1 Gi, así que los datos y las colas durables con sus mensajes pendientes sobreviven si el pod se reinicia.
 **Escalado:** Inventario no fija `replicas`; el HPA decide cuántos pods hay.
 
@@ -230,7 +233,57 @@ kubectl delete namespace ferreandina                               # Borrar el n
 > kubectl rollout restart deploy/<servicio> -n ferreandina
 > ```
 
-### 5.2 Demostrar el escalado de Inventario
+### 5.2 Ejecutar el frontend con minikube
+
+El frontend se despliega junto con el resto del sistema: `construir-imagenes.sh` construye su imagen (`ferreandina/frontend:1.0`) y `desplegar.sh` aplica `16-frontend.yaml`. Nginx sirve la aplicación y reenvía las llamadas a `/api` al Gateway dentro del clúster, así que no hay que configurar ninguna URL.
+
+```bash
+# 1. Iniciar el clúster (si no está corriendo) y activar metrics-server
+minikube start --cpus=4 --memory=6g
+minikube addons enable metrics-server
+
+# 2. Construir las imágenes, incluida la del frontend
+./k8s/construir-imagenes.sh
+
+# 3. Desplegar todo el sistema
+./k8s/desplegar.sh
+
+# 4. Comprobar que el pod del frontend está listo (READY 1/1)
+kubectl get pods -n ferreandina -l app=frontend
+
+# 5. Obtener la URL del frontend y abrirla en el navegador
+minikube service frontend-svc -n ferreandina --url
+```
+
+La URL tiene la forma `http://<IP de minikube>:30081` (por ejemplo `http://192.168.49.2:30081`). En Windows o macOS con el driver de Docker es un túnel `http://127.0.0.1:<puerto>` y hay que dejar esa terminal abierta. Para entrar se usan los usuarios de la sección 4 (`admin@ferreandina.com` / `admin1234`).
+
+Si solo cambió el código del frontend, basta con reconstruir su imagen y reiniciar su pod:
+
+```bash
+minikube image build -t ferreandina/frontend:1.0 -f app/frontend-ferreandina/Dockerfile .
+kubectl rollout restart deploy/frontend -n ferreandina
+```
+
+### 5.3 Detener el sistema en minikube
+
+Según si se quieren conservar los datos:
+
+```bash
+# Pausar: apaga el clúster y conserva imágenes, pods y datos de las bases
+minikube stop
+# Para retomar: minikube start (los pods vuelven solos; esperar a que estén READY)
+
+# Borrar solo FerreAndina: elimina pods, servicios y volúmenes del namespace
+kubectl delete namespace ferreandina
+# Para volver a desplegar: ./k8s/desplegar.sh (las imágenes siguen en minikube)
+
+# Borrar todo el clúster de minikube (imágenes incluidas)
+minikube delete
+```
+
+Si en la terminal quedó abierto un túnel de `minikube service ... --url`, se cierra con `Ctrl+C`.
+
+### 5.4 Demostrar el escalado de Inventario
 
 1. En una terminal, observar el HPA y los pods:
 
