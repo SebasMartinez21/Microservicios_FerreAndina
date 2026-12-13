@@ -25,6 +25,12 @@ class DatabaseSeeder extends Seeder
             'rol_id' => $admin->id,
         ]);
 
+        Usuario::firstOrCreate(['correo' => 'jhoan120222@gmail.com'], [
+            'nombre' => 'Sebas',
+            'contrasena_hash' => '1056123379',
+            'rol_id' => $admin->id,
+        ]);
+
         Usuario::firstOrCreate(['correo' => 'operador@ferreandina.com'], [
             'nombre' => 'Operador Bodega',
             'contrasena_hash' => 'operador1234',
