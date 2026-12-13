@@ -8,7 +8,7 @@ const nodemailer = require("nodemailer");
 
 const MAX_INTENTOS = 3;
 const LOGO_PATH = path.join(__dirname, "..", "..", "assets", "logo-isotipo.png");
-const LOGO_CID = "ferreandina-logo";
+const LOGO_CID = "ferreandina-logo@ferreandina.com";
 
 const smtpHost = (process.env.SMTP_HOST || "").trim();
 const smtpPort = Number((process.env.SMTP_PORT || "587").trim()) || 587;
@@ -52,6 +52,8 @@ function adjuntosLogo() {
       filename: "logo-ferreandina.png",
       path: LOGO_PATH,
       cid: LOGO_CID,
+      contentType: "image/png",
+      contentDisposition: "inline",
     },
   ];
 }
@@ -59,7 +61,7 @@ function adjuntosLogo() {
 function renderPlantillaHtml({ etiqueta, colorEtiqueta, titulo, contenidoHtml, pieNota }) {
   const tieneLogo = fs.existsSync(LOGO_PATH);
   const bloqueLogo = tieneLogo
-    ? `<img src="cid:${LOGO_CID}" alt="FerreAndina" width="44" height="44" style="display:block;border:0;height:44px;width:auto;" />`
+    ? `<img src="cid:${LOGO_CID}" alt="FerreAndina" width="72" height="34" style="display:block;border:0;width:72px;height:34px;" />`
     : "";
 
   return `<!DOCTYPE html>
@@ -79,7 +81,7 @@ function renderPlantillaHtml({ etiqueta, colorEtiqueta, titulo, contenidoHtml, p
             <td style="background:linear-gradient(135deg,#24364a 0%,#354c66 100%);background-color:#24364a;padding:22px 28px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                  ${tieneLogo ? `<td width="56" valign="middle" style="padding-right:12px;">${bloqueLogo}</td>` : ""}
+                  ${tieneLogo ? `<td width="84" valign="middle" style="padding-right:12px;">${bloqueLogo}</td>` : ""}
                   <td valign="middle">
                     <div style="font-size:20px;font-weight:700;letter-spacing:-0.02em;color:#ffffff;line-height:1.2;">
                       Ferre<span style="color:#7dd3fc;">Andina</span> S.A.S.
