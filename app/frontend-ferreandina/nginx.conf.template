@@ -6,6 +6,8 @@ server {
     index index.html;
 
     client_max_body_size 10m;
+    # localhost comparte cookies entre puertos; el valor por defecto (8k) puede no alcanzar
+    large_client_header_buffers 4 64k;
 
     gzip on;
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript image/svg+xml;
@@ -14,6 +16,8 @@ server {
     location /api/ {
         proxy_pass http://${GATEWAY_UPSTREAM};
         proxy_http_version 1.1;
+        # La sesión va en Authorization (JWT); el Gateway no necesita cookies
+        proxy_set_header Cookie "";
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
