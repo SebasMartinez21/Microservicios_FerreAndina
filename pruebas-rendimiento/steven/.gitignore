@@ -3,3 +3,6 @@ __pycache__
 resultados/*_failures.csv
 resultados/*_exceptions.csv
 resultados/*_stats_history.csv
+resultados-despues/*_failures.csv
+resultados-despues/*_exceptions.csv
+resultados-despues/*_stats_history.csv

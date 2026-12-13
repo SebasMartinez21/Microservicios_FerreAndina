@@ -12,8 +12,8 @@ CREATE TABLE bodegas (
   activa BOOLEAN NOT NULL DEFAULT TRUE
 );
 
--- Una fila por producto y bodega. version sirve para el bloqueo optimista:
--- si dos movimientos leen el mismo saldo, solo el primero logra guardarlo.
+-- Una fila por producto y bodega. Cada movimiento bloquea su fila (bloqueo pesimista) hasta el commit,
+-- así que dos movimientos sobre el mismo saldo van en fila. version cuenta los cambios del saldo.
 -- producto_id apunta a Catálogo, por eso no tiene llave foránea
 CREATE TABLE stock (
   producto_id INT NOT NULL,
