@@ -57,11 +57,13 @@ Microservicios_FerreAndina/
 │   ├── inventario/              # Microservicio de Inventario (Express + MySQL)
 │   ├── compras/                 # Microservicio de Compras (Express + MySQL)
 │   ├── notificaciones/          # Microservicio de Notificaciones (Express + MongoDB)
-│   └── reportes/                # Microservicio de Reportes (Express + MongoDB)
+│   ├── reportes/                # Microservicio de Reportes (Express + MongoDB)
+│   └── frontend-ferreandina/    # Interfaz web (React + Vite servido con Nginx)
 ├── docs/
 │   ├── entrega-1/               # Investigación del estado del arte y requerimientos (RF y RNF)
 │   ├── entrega-2/               # Diagrama de arquitectura, modelos ER y diseño de eventos
 │   ├── entrega-3/               # Estrategia de contenerización, plan de pruebas y bitácora de IA
+│   ├── entrega-4/               # Documento final: despliegue, resultados, requerimientos y bitácora de IA
 │   └── contratos-api/           # 6 contratos OpenAPI 3.0.3 validados (*-openapi.yaml)
 ├── k8s/                         # Manifiestos de Kubernetes (Deployments, Services, ConfigMap, Secret, PVC, HPA)
 └── pruebas-rendimiento/         # Suites de 15 pruebas de rendimiento en Locust por integrante
@@ -116,8 +118,9 @@ En Kubernetes los manifiestos y el despliegue están descritos en la sección 5.
 
 ### Accesos y Documentación Interactiva (Swagger UI)
 
-Solo el **API Gateway** expone su puerto (`8000`) hacia el exterior; todos los microservicios y bases de datos corren aislados en la red interna de Docker.
+Solo el **API Gateway** (`8000`) y el frontend (`3000`) exponen su puerto hacia el exterior; todos los microservicios y bases de datos corren aislados en la red interna de Docker.
 
+- **Frontend web:** `http://localhost:3000` (reenvía `/api` al Gateway; usar los usuarios de la sección 4)
 - **Punto de entrada de la API (Gateway):** `http://localhost:8000/api`
 - **Swagger UI — API Gateway:** `http://localhost:8000/api/docs`
 - **Swagger UI — Catálogo:** `http://localhost:8000/api/catalogo/api-docs`
