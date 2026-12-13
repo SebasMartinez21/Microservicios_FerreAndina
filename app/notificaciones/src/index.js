@@ -31,17 +31,25 @@ app.get("/api-docs/openapi.yaml", (req, res) => res.sendFile(path.join(__dirname
 // Esta cabecera solo se agrega desde el flujo de recuperación del Gateway.
 app.post("/interno/recuperacion", async (req, res) => {
   if (!process.env.GATEWAY_TOKEN || req.get("X-Recuperacion-Token") !== process.env.GATEWAY_TOKEN) {
+    console.warn("[Recuperacion] Rechazado (401): X-Recuperacion-Token inválido o GATEWAY_TOKEN ausente");
     return res.sendStatus(401);
   }
   const { correo, token } = req.body ?? {};
   if (typeof correo !== "string" || typeof token !== "string" || !/^[a-zA-Z0-9]{64}$/.test(token)) {
+    console.warn("[Recuperacion] Datos inválidos (400)", { correo });
     return res.sendStatus(400);
   }
   try {
+    console.log(`[Recuperacion] Enviando correo a ${correo}...`);
     const enviado = await enviarRecuperacion(correo, token);
-    return res.sendStatus(enviado ? 204 : 503);
+    if (!enviado) {
+      console.warn("[Recuperacion] No enviado (503): falta configurar SMTP_HOST en el contenedor");
+      return res.sendStatus(503);
+    }
+    console.log(`[Recuperacion] Correo enviado correctamente a ${correo}`);
+    return res.sendStatus(204);
   } catch (error) {
-    console.error("Falló el envío SMTP del correo de recuperación", error.code);
+    console.error("[Recuperacion] Falló el envío SMTP:", error.code, error.message, error.response || "");
     return res.sendStatus(502);
   }
 });

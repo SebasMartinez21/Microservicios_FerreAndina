@@ -10,16 +10,29 @@ const MAX_INTENTOS = 3;
 const LOGO_PATH = path.join(__dirname, "..", "..", "assets", "logo-isotipo.png");
 const LOGO_CID = "ferreandina-logo";
 
-const smtpPort = Number(process.env.SMTP_PORT) || 587;
+const smtpHost = (process.env.SMTP_HOST || "").trim();
+const smtpPort = Number((process.env.SMTP_PORT || "587").trim()) || 587;
+const smtpUser = (process.env.SMTP_USER || "").trim();
+const smtpPass = (process.env.SMTP_PASS || "").replace(/\s+/g, "");
+const rawFrom = (process.env.MAIL_FROM || smtpUser || "alertas@ferreandina.com").trim();
+const mailFrom = rawFrom.includes("<") ? rawFrom : `FerreAndina S.A.S. <${rawFrom}>`;
 
-const transporter = process.env.SMTP_HOST
+if (smtpHost) {
+  console.log(`[SMTP] Configurado: ${smtpHost}:${smtpPort} (usuario: ${smtpUser || "sin-auth"})`);
+} else {
+  console.warn("[SMTP] Desactivado: SMTP_HOST no está definido. Los correos de recuperación devolverán 503.");
+}
+
+const transporter = smtpHost
   ? nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
+      host: smtpHost,
       port: smtpPort,
       secure: smtpPort === 465,
-      auth: process.env.SMTP_USER
-        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-        : undefined,
+      family: 4, // Evita fallos IPv6 (ENETUNREACH) dentro de contenedores Docker / Minikube
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 20000,
+      auth: smtpUser ? { user: smtpUser, pass: smtpPass } : undefined,
     })
   : nodemailer.createTransport({ jsonTransport: true });
 
@@ -193,7 +206,7 @@ async function enviarConReintentos(destinatario, alerta) {
     intentos++;
     try {
       await transporter.sendMail({
-        from: process.env.MAIL_FROM || "alertas@ferreandina.com",
+        from: mailFrom,
         to: destinatario,
         subject: asunto,
         text: texto,
@@ -223,7 +236,7 @@ async function enviarConReintentos(destinatario, alerta) {
 }
 
 async function enviarRecuperacion(correo, token) {
-  if (!process.env.SMTP_HOST) return false;
+  if (!smtpHost) return false;
 
   const html = renderPlantillaHtml({
     etiqueta: "Seguridad de cuenta",
@@ -252,7 +265,7 @@ async function enviarRecuperacion(correo, token) {
   });
 
   await transporter.sendMail({
-    from: process.env.MAIL_FROM || "alertas@ferreandina.com",
+    from: mailFrom,
     to: correo,
     subject: "Restablece tu contraseña · FerreAndina S.A.S.",
     text: `Tu código para restablecer la contraseña en FerreAndina es: ${token}\nVence en una hora y es de un solo uso.`,

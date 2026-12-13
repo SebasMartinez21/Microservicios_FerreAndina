@@ -79,10 +79,11 @@ class AutenticacionController extends Controller
     {
         $request->validate(['email' => 'required|email']);
 
-        $correo = $request->email;
+        $correo = mb_strtolower(trim($request->email));
         dispatch(function () use ($correo) {
-            $usuario = Usuario::where('correo', $correo)->where('activo', true)->first();
+            $usuario = Usuario::whereRaw('LOWER(correo) = ?', [$correo])->where('activo', true)->first();
             if (!$usuario) {
+                Log::info('Recuperación ignorada: correo no registrado o usuario inactivo', ['correo' => $correo]);
                 return;
             }
 
@@ -95,16 +96,21 @@ class AutenticacionController extends Controller
 
             try {
                 $respuesta = Http::withHeaders(['X-Recuperacion-Token' => config('services.microservicios.token')])
-                    ->timeout(10)
+                    ->timeout(20)
                     ->post(config('services.microservicios.notificaciones') . '/interno/recuperacion', [
                         'correo' => $usuario->correo,
                         'token' => $token,
                     ]);
-                if (!$respuesta->successful()) {
-                    Log::warning('Notificaciones no envió el correo de recuperación', ['estado' => $respuesta->status()]);
+                if ($respuesta->successful()) {
+                    Log::info('Correo de recuperación despachado por Notificaciones', ['correo' => $usuario->correo]);
+                } else {
+                    Log::warning('Notificaciones no envió el correo de recuperación', [
+                        'correo' => $usuario->correo,
+                        'estado' => $respuesta->status(),
+                    ]);
                 }
-            } catch (ConnectionException) {
-                Log::warning('Notificaciones no respondió al envío del correo de recuperación');
+            } catch (ConnectionException $e) {
+                Log::warning('Notificaciones no respondió al envío del correo de recuperación', ['error' => $e->getMessage()]);
             }
         })->afterResponse();
 
