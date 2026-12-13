@@ -43,30 +43,38 @@ async function fijarMinimo(productoId, bodegaId, stockMinimo) {
   return formato(filas[0]);
 }
 
-// Suma (o resta, si cambio es negativo) unidades al saldo de una bodega.
-// Se llama dentro de la transacción del movimiento.
-// Bloqueo optimista: el UPDATE solo funciona si nadie cambió la fila desde que se leyó (misma version).
-async function aplicarCambio(conexion, productoId, bodegaId, cambio) {
-  await conexion.query("INSERT IGNORE INTO stock (producto_id, bodega_id) VALUES (?, ?)", [productoId, bodegaId]);
-  const [[fila]] = await conexion.query(
-    "SELECT cantidad, stock_minimo, version FROM stock WHERE producto_id = ? AND bodega_id = ?",
+// Bloquea la fila (producto, bodega) dentro de la transacción y la devuelve.
+// El INSERT ... ON DUPLICATE KEY crea la fila si no existe y, si existe, toma de una vez el candado
+// EXCLUSIVO sin cambiar datos. Antes se usaba INSERT IGNORE, que sobre una fila existente toma un
+// candado COMPARTIDO: dos movimientos lo tenían a la vez, ninguno podía subirlo a exclusivo en el
+// UPDATE y MySQL cortaba a uno con deadlock (1213).
+async function bloquear(conexion, productoId, bodegaId) {
+  await conexion.query(
+    "INSERT INTO stock (producto_id, bodega_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE version = version",
     [productoId, bodegaId]
   );
+  const [[fila]] = await conexion.query(
+    "SELECT cantidad, stock_minimo, version FROM stock WHERE producto_id = ? AND bodega_id = ? FOR UPDATE",
+    [productoId, bodegaId]
+  );
+  return fila;
+}
+
+// Suma (o resta, si cambio es negativo) unidades al saldo de una bodega.
+// Se llama dentro de la transacción del movimiento.
+// Bloqueo pesimista: la fila queda bloqueada hasta el commit, así que nadie más la cambia en medio.
+async function aplicarCambio(conexion, productoId, bodegaId, cambio) {
+  const fila = await bloquear(conexion, productoId, bodegaId);
 
   const saldo = fila.cantidad + cambio;
   if (saldo < 0) {
     throw new ErrorHttp(409, "STOCK_INSUFICIENTE", `La bodega ${bodegaId} solo tiene ${fila.cantidad} unidades`);
   }
 
-  const [resultado] = await conexion.query(
-    "UPDATE stock SET cantidad = ?, version = version + 1 WHERE producto_id = ? AND bodega_id = ? AND version = ?",
-    [saldo, productoId, bodegaId, fila.version]
+  await conexion.query(
+    "UPDATE stock SET cantidad = ?, version = version + 1 WHERE producto_id = ? AND bodega_id = ?",
+    [saldo, productoId, bodegaId]
   );
-  if (resultado.affectedRows === 0) {
-    const error = new Error("Otro movimiento cambió el saldo al mismo tiempo");
-    error.conflictoVersion = true;
-    throw error;
-  }
 
   return { bodegaId, saldoAnterior: fila.cantidad, saldo, stockMinimo: fila.stock_minimo };
 }
@@ -81,4 +89,4 @@ async function enOtrasBodegas(productoId, bodegaId) {
   return filas.map(formato);
 }
 
-module.exports = { listarPorBodega, listarPorProducto, fijarMinimo, aplicarCambio, enOtrasBodegas };
+module.exports = { listarPorBodega, listarPorProducto, fijarMinimo, bloquear, aplicarCambio, enOtrasBodegas };
