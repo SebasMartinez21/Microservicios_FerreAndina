@@ -185,6 +185,7 @@ con 0% de error.
   justo cuando empiezan los fallos, y la prueba se congela en ráfagas de unos 10 s.
 - **La carga en estrés no fue la misma.** En la corrida después, las pruebas de 300 usuarios llegaron a unas
   146 req/s (lo esperado para 300 usuarios), contra 74 req/s en la de antes. Pasa también en las consultas, que el
-  arreglo no toca, así que la diferencia es del entorno y no de Inventario. La prueba 15 recibió 1.8 veces más
+  arreglo no toca: entre las dos corridas se optimizó el login del gateway, que dejó Apache con 24 procesos y
+  sin conexiones persistentes (ver [comparacion-antes-despues.md](../comparacion-antes-despues.md)). La prueba 15 recibió 1.8 veces más
   peticiones que antes y aun así no dio ningún HTTP 500; por eso su porcentaje no se puede comparar directamente.
 - El siguiente límite es `MaxRequestWorkers` de Apache en el gateway, que queda fuera de Inventario.
