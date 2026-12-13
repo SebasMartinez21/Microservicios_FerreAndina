@@ -317,3 +317,42 @@ Si en la terminal quedó abierto un túnel de `minikube service ... --url`, se c
    ```bash
    kubectl delete pod carga -n ferreandina
    ```
+
+---
+
+## 6. Configuración de correo SMTP (`app/.env` y Kubernetes)
+
+El microservicio **Notificaciones** envía correos HTML (recuperación de contraseña y alertas automáticas de stock/traslados/compras) mediante **Nodemailer**. Por seguridad, las credenciales SMTP **no se suben al repositorio** (`app/.env` está en `.gitignore`), así que deben crearse localmente en cada máquina donde se ejecute el proyecto.
+
+### 6.1 Crear el archivo `app/.env`
+
+Crea el archivo `app/.env` (desde la raíz del repositorio) con la siguiente estructura:
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=tu-correo@gmail.com
+SMTP_PASS=xxxxxxxxxxxxxxxx
+MAIL_FROM=tu-correo@gmail.com
+```
+
+> **Si usas Gmail:** activa la **Verificación en 2 pasos** en tu cuenta de Google y genera una **Contraseña de aplicación** de 16 letras (sin espacios) en *Cuenta de Google → Seguridad → Contraseñas de aplicaciones*.
+
+### 6.2 Activación en Docker Compose y Kubernetes
+
+- **Docker Compose:** el servicio `notificaciones` carga automáticamente `app/.env` mediante `env_file`. Si ya estaba corriendo, recrea el contenedor:
+  ```bash
+  cd app && docker compose up --build -d notificaciones
+  ```
+- **Kubernetes (minikube):** `./k8s/desplegar.sh` detecta automáticamente `app/.env` y crea/actualiza el `Secret` `ferreandina-smtp`. Si el clúster ya está arriba, puedes crearlo o actualizarlo directamente y reiniciar el pod:
+  ```bash
+  kubectl create secret generic ferreandina-smtp -n ferreandina \
+    --from-env-file=app/.env --dry-run=client -o yaml | kubectl apply -f -
+  kubectl rollout restart deployment/notificaciones -n ferreandina
+  ```
+
+### 6.3 Verificación rápida
+
+1. Revisa los logs de Notificaciones; al iniciar debe aparecer:
+   `[SMTP] Configurado: smtp.gmail.com:587 (usuario: tu-correo@gmail.com)`.
+2. Como los usuarios semilla usan el dominio ficticio `@ferreandina.com`, para probar la recuperación crea un usuario con un correo real desde el módulo **Usuarios** (con sesión `ADMIN`) y luego solicita *"¿Olvidaste tu contraseña?"* en el login (revisa también la carpeta de **Spam** en el primer envío).
