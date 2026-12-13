@@ -13,6 +13,13 @@ for servicio in catalogo inventario compras; do
     --dry-run=client -o yaml | kubectl apply -f -
 done
 
+# Si existe app/.env (SMTP local, ignorado en git), lo sincroniza como Secret ferreandina-smtp
+if [ -f "app/.env" ]; then
+  kubectl create secret generic ferreandina-smtp -n ferreandina \
+    --from-env-file="app/.env" \
+    --dry-run=client -o yaml | kubectl apply -f -
+fi
+
 kubectl apply -f k8s/
 
 echo
