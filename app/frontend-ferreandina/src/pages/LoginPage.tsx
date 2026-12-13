@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { ApiError, getApiBase, setApiBase } from '../api/client'
 import { authApi } from '../api/servicios'
 import { Button, ErrorBanner } from '../components/ui/Primitives'
+import { InteractiveNetworkBg } from '../components/ui/InteractiveNetworkBg'
 import { useAuth } from '../context/useAuth'
 
 type ModoAuth = 'login' | 'recuperar' | 'restablecer'
@@ -80,66 +81,145 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-full lg:grid-cols-12">
-      {/* Panel izquierdo: identidad industrial técnica */}
-      <section className="relative hidden lg:col-span-5 lg:flex lg:flex-col lg:justify-between bg-[var(--color-surface-dark)] p-10 text-white">
+      {/* Panel izquierdo: identidad industrial técnica en tono acero intermedio + red animada */}
+      <section
+        className="relative hidden overflow-hidden lg:col-span-5 lg:flex lg:flex-col lg:justify-between p-10 text-white"
+        style={{
+          background:
+            'radial-gradient(circle at 84% 16%, rgba(96, 165, 250, 0.22), transparent 50%), linear-gradient(158deg, #2a3e54 0%, #354c66 48%, #24364a 100%)',
+        }}
+      >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          className="pointer-events-none absolute inset-0 opacity-[0.09]"
           style={{
             backgroundImage:
-              'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)',
+              'linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)',
             backgroundSize: '36px 36px',
           }}
         />
 
-        <div className="relative flex items-center gap-3.5">
+        <div className="enter-subtle relative flex items-center gap-3.5">
           <img
             src="/logo-isotipo.png"
             alt="Logotipo FerreAndina"
-            className="h-11 w-auto shrink-0 object-contain drop-shadow-[0_2px_10px_rgba(37,99,235,0.35)]"
+            className="h-11 w-auto shrink-0 object-contain drop-shadow-[0_2px_10px_rgba(37,99,235,0.4)]"
           />
           <div>
             <p className="font-brand text-xl font-bold tracking-tight text-white">
-              Ferre<span className="text-blue-400">Andina</span> S.A.S.
+              Ferre<span className="text-sky-300">Andina</span> S.A.S.
             </p>
-            <p className="font-mono-tabular text-[11px] uppercase tracking-widest text-slate-400">
+            <p className="font-mono-tabular text-[11px] uppercase tracking-widest text-slate-300">
               Control de Inventarios
             </p>
           </div>
         </div>
 
-        <div className="relative space-y-6">
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight">
-            Operación multi-bodega en tiempo real para el Eje Cafetero.
-          </h2>
-          <p className="text-sm leading-relaxed text-slate-300">
-            Saldos sincronizados con bloqueo optimista, trazabilidad por kardex y reabastecimiento inteligente entre sedes.
-          </p>
+        <div className="enter-subtle relative space-y-6" style={{ animationDelay: '70ms' }}>
+          <div className="space-y-3">
+            <h2 className="text-3xl font-semibold leading-tight tracking-tight text-white">
+              Operación multi-bodega en tiempo real para el Eje Cafetero.
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-200/90">
+              Saldos sincronizados con bloqueo optimista, trazabilidad por kardex y reabastecimiento inteligente entre sedes.
+            </p>
+          </div>
 
-          <div className="grid grid-cols-3 gap-3 border-t border-slate-800 pt-6">
-            {[
-              { cod: 'MZL-01', ciudad: 'Manizales', rol: 'Principal' },
-              { cod: 'PER-01', ciudad: 'Pereira', rol: 'Regional' },
-              { cod: 'ARM-01', ciudad: 'Armenia', rol: 'Regional' },
-            ].map((sede) => (
-              <div key={sede.cod} className="rounded-[var(--radius-md)] border border-slate-800 bg-slate-900/80 p-3">
-                <p className="font-mono-tabular text-xs font-semibold text-emerald-400">{sede.cod}</p>
-                <p className="mt-0.5 text-sm font-medium text-white">{sede.ciudad}</p>
-                <p className="text-[11px] text-slate-400">{sede.rol}</p>
+          {/* Diagrama animado de sincronización Hub -> 3 sedes (taste-skill: pulsing hub & branches) */}
+          <div className="space-y-2 pt-2">
+            <div className="relative mx-auto w-full max-w-[360px]">
+              <div className="mx-auto flex w-fit items-center gap-2 rounded-[var(--radius-md)] border border-sky-200/25 bg-slate-900/35 px-3 py-1.5 font-mono-tabular text-[11px] font-medium text-sky-100 backdrop-blur-xs">
+                <span className="relative flex h-2.5 w-2.5 items-center justify-center">
+                  <span className="login-hub-ring absolute inline-flex h-full w-full rounded-full bg-sky-300" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-sky-300" />
+                </span>
+                API GATEWAY ~ RABBITMQ EVENT BUS
               </div>
-            ))}
+
+              <svg
+                viewBox="0 0 360 66"
+                fill="none"
+                aria-hidden="true"
+                className="h-[66px] w-full overflow-visible"
+              >
+                {/* Rutas base */}
+                <path
+                  d="M180 2 C180 34, 58 26, 58 64"
+                  stroke="rgba(203, 213, 225, 0.28)"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M180 2 L180 64"
+                  stroke="rgba(203, 213, 225, 0.28)"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M180 2 C180 34, 302 26, 302 64"
+                  stroke="rgba(203, 213, 225, 0.28)"
+                  strokeWidth="1.5"
+                />
+
+                {/* Pulsos de datos en tránsito hacia cada sede */}
+                <path
+                  d="M180 2 C180 34, 58 26, 58 64"
+                  stroke="#34d399"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  className="login-pulse-line login-pulse-delay-1"
+                />
+                <path
+                  d="M180 2 L180 64"
+                  stroke="#38bdf8"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  className="login-pulse-line login-pulse-delay-2"
+                />
+                <path
+                  d="M180 2 C180 34, 302 26, 302 64"
+                  stroke="#fbbf24"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  className="login-pulse-line login-pulse-delay-3"
+                />
+
+                {/* Nodos terminales */}
+                <circle cx="58" cy="64" r="3.5" fill="#34d399" />
+                <circle cx="180" cy="64" r="3.5" fill="#38bdf8" />
+                <circle cx="302" cy="64" r="3.5" fill="#fbbf24" />
+              </svg>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { cod: 'MZL-01', ciudad: 'Manizales', rol: 'Principal', dot: 'bg-emerald-400' },
+                { cod: 'PER-01', ciudad: 'Pereira', rol: 'Regional', dot: 'bg-sky-400' },
+                { cod: 'ARM-01', ciudad: 'Armenia', rol: 'Regional', dot: 'bg-amber-400' },
+              ].map((sede) => (
+                <div
+                  key={sede.cod}
+                  className="rounded-[var(--radius-md)] border border-white/15 bg-slate-900/30 p-3 backdrop-blur-xs transition-transform duration-200 hover:-translate-y-0.5 hover:border-white/25 hover:bg-slate-900/40"
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="font-mono-tabular text-xs font-semibold text-emerald-300">{sede.cod}</p>
+                    <span className={`login-live-dot h-1.5 w-1.5 rounded-full ${sede.dot}`} />
+                  </div>
+                  <p className="mt-1 text-sm font-medium text-white">{sede.ciudad}</p>
+                  <p className="text-[11px] text-slate-300">{sede.rol}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="relative flex items-center justify-between border-t border-slate-800 pt-4 font-mono-tabular text-[11px] text-slate-400">
-          <span>6 MICROSERVICIOS · GATEWAY JWT</span>
-          <span>UNAL MANIZALES</span>
+        <div className="relative flex items-center justify-between border-t border-white/15 pt-4 font-mono-tabular text-[11px] text-slate-300">
+          <span>6 MICROSERVICIOS ~ GATEWAY JWT</span>
         </div>
       </section>
 
-      {/* Panel derecho: formulario de acceso */}
-      <section className="flex flex-col justify-center px-6 py-10 sm:px-10 lg:col-span-7">
-        <div className="enter-subtle mx-auto w-full max-w-md">
+      {/* Panel derecho: formulario de acceso con fondo interactivo de grafos */}
+      <section className="relative flex flex-col justify-center overflow-hidden px-6 py-10 sm:px-10 lg:col-span-7">
+        <InteractiveNetworkBg />
+        <div className="enter-subtle relative z-10 mx-auto w-full max-w-md">
           <div className="mb-6 flex items-center gap-3 lg:hidden">
             <img src="/logo-isotipo.png" alt="Logotipo FerreAndina" className="h-9 w-auto shrink-0 object-contain" />
             <div>
@@ -152,7 +232,7 @@ export function LoginPage() {
             </div>
           </div>
 
-          <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 sm:p-8">
+          <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-6 shadow-[0_8px_30px_rgb(15,23,42,0.06)] backdrop-blur-md sm:p-8">
             <div className="mb-6">
               <div className="mb-2 inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--color-surface-muted)] px-2 py-0.5 font-mono-tabular text-[11px] font-medium text-[var(--color-ink-muted)]">
                 <Warehouse className="h-3.5 w-3.5" aria-hidden="true" />
@@ -170,7 +250,7 @@ export function LoginPage() {
               </p>
             </div>
 
-            <div className="space-y-4">
+            <div key={modo} className="enter-subtle space-y-4">
               {error && <ErrorBanner mensaje={error} />}
               {info && (
                 <div className="rounded-[var(--radius-md)] border border-emerald-200 bg-[var(--color-stock-ok-bg)] px-3.5 py-2.5 text-sm text-[var(--fa-emerald-700)]">

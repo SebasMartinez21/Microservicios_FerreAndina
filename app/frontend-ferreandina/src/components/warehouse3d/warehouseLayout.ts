@@ -118,7 +118,8 @@ export function createAisleLabelTexture(
     ctx.lineWidth = 6
     ctx.strokeRect(3, 3, canvas.width - 6, canvas.height - 6)
 
-    ctx.fillStyle = '#059669'
+    // Franja industrial naranja de seguridad
+    ctx.fillStyle = '#ea580c'
     ctx.fillRect(18, 20, 10, canvas.height - 40)
 
     ctx.fillStyle = '#94a3b8'
@@ -135,6 +136,232 @@ export function createAisleLabelTexture(
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
+  return texture
+}
+
+/**
+ * Textura procedural de la cara superior de una caja de cartón corrugado:
+ * incluye textura de fibra kraft, corte central entre solapas, cinta de sellado
+ * y un sello cromático de estado RF09/RF16 para lectura inmediata en vista isométrica.
+ */
+export function createCardboardTopTexture(estado: StockEstado): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  const statusColor = ESTADO_META[estado].color
+
+  if (ctx) {
+    // Base cartón kraft cálido
+    ctx.fillStyle = '#c8a379'
+    ctx.fillRect(0, 0, 256, 256)
+
+    // Vetado sutil de cartón corrugado
+    ctx.fillStyle = 'rgba(120, 82, 42, 0.09)'
+    for (let y = 0; y < 256; y += 6) {
+      ctx.fillRect(0, y, 256, 2)
+    }
+
+    // Sombra interior de los bordes de las solapas
+    ctx.strokeStyle = 'rgba(78, 52, 26, 0.35)'
+    ctx.lineWidth = 6
+    ctx.strokeRect(3, 3, 250, 250)
+
+    // Muescas laterales de doblado de solapa
+    ctx.fillStyle = '#6f4e2a'
+    ctx.fillRect(0, 122, 14, 12)
+    ctx.fillRect(242, 122, 14, 12)
+
+    // Línea de corte central entre las dos solapas superiores
+    ctx.fillStyle = '#5c3f21'
+    ctx.fillRect(0, 126, 256, 4)
+
+    // Cinta de empaque kraft translúcida a lo largo del corte central
+    ctx.fillStyle = 'rgba(226, 198, 155, 0.72)'
+    ctx.fillRect(0, 108, 256, 40)
+    ctx.strokeStyle = 'rgba(130, 94, 52, 0.32)'
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(0, 108, 256, 40)
+
+    // Brillo sutil de la cinta adhesiva
+    ctx.fillStyle = 'rgba(255, 250, 240, 0.22)'
+    ctx.fillRect(0, 112, 256, 8)
+
+    // Franja de estado RF09/RF16 en esquina (fácil de leer en heatmap)
+    ctx.fillStyle = statusColor
+    ctx.fillRect(14, 14, 228, 24)
+
+    // Etiqueta blanca pequeña de despacho en solapa inferior
+    ctx.fillStyle = '#f8fafc'
+    ctx.fillRect(156, 168, 76, 56)
+    ctx.strokeStyle = '#cbd5e1'
+    ctx.lineWidth = 2
+    ctx.strokeRect(156, 168, 76, 56)
+    ctx.fillStyle = statusColor
+    ctx.fillRect(156, 168, 76, 12)
+    // Código de barras estilizado
+    ctx.fillStyle = '#1e293b'
+    const bars = [164, 170, 174, 182, 186, 193, 200, 205, 213, 220]
+    bars.forEach((bx, idx) => {
+      ctx.fillRect(bx, 188, idx % 3 === 0 ? 4 : 2, 26)
+    })
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+/**
+ * Textura procedural de cara lateral de caja de cartón con etiqueta logística,
+ * código de barras, solapa de cinta superior e íconos de manejo industrial.
+ */
+export function createCardboardSideTexture(estado: StockEstado): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  const statusColor = ESTADO_META[estado].color
+
+  if (ctx) {
+    // Base cartón kraft ligeramente más sombreado en laterales
+    ctx.fillStyle = '#be966a'
+    ctx.fillRect(0, 0, 256, 256)
+
+    // Textura corrugada horizontal
+    ctx.fillStyle = 'rgba(95, 63, 32, 0.1)'
+    for (let y = 0; y < 256; y += 8) {
+      ctx.fillRect(0, y, 256, 2)
+    }
+
+    // Sombra de aristas laterales
+    ctx.strokeStyle = 'rgba(72, 47, 22, 0.4)'
+    ctx.lineWidth = 8
+    ctx.strokeRect(4, 4, 248, 248)
+
+    // Cinta adhesiva que cae desde la tapa superior
+    ctx.fillStyle = 'rgba(226, 198, 155, 0.78)'
+    ctx.fillRect(104, 0, 48, 52)
+    ctx.strokeStyle = 'rgba(120, 84, 44, 0.3)'
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(104, 0, 48, 52)
+
+    // Banda inferior de identificación cromática (RF09/RF16)
+    ctx.fillStyle = statusColor
+    ctx.fillRect(10, 212, 236, 30)
+
+    // Etiqueta logística blanca con barra de estado y código de barras
+    ctx.fillStyle = '#f8fafc'
+    ctx.fillRect(22, 70, 118, 108)
+    ctx.strokeStyle = '#94a3b8'
+    ctx.lineWidth = 2
+    ctx.strokeRect(22, 70, 118, 108)
+
+    ctx.fillStyle = statusColor
+    ctx.fillRect(22, 70, 118, 22)
+
+    // Líneas de texto simuladas en etiqueta
+    ctx.fillStyle = '#334155'
+    ctx.fillRect(32, 104, 72, 6)
+    ctx.fillStyle = '#64748b'
+    ctx.fillRect(32, 116, 94, 5)
+
+    // Código de barras en etiqueta
+    ctx.fillStyle = '#0f172a'
+    for (let i = 0; i < 16; i++) {
+      const w = i % 4 === 0 ? 4 : i % 2 === 0 ? 2 : 3
+      ctx.fillRect(32 + i * 6, 134, w, 32)
+    }
+
+    // Íconos técnicos de manejo ("este lado arriba") en esquina derecha
+    ctx.strokeStyle = 'rgba(62, 41, 18, 0.55)'
+    ctx.fillStyle = 'rgba(62, 41, 18, 0.55)'
+    ctx.lineWidth = 3
+    // Dos flechas hacia arriba
+    for (const ax of [184, 210]) {
+      ctx.beginPath()
+      ctx.moveTo(ax, 152)
+      ctx.lineTo(ax, 124)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(ax - 7, 133)
+      ctx.lineTo(ax, 122)
+      ctx.lineTo(ax + 7, 133)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.fillRect(172, 158, 52, 4)
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+/**
+ * Textura procedural de parrilla metálica galvanizada para los entrepaños del rack.
+ */
+export function createShelfDeckTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+
+  if (ctx) {
+    ctx.fillStyle = '#cbd5e1'
+    ctx.fillRect(0, 0, 256, 128)
+
+    // Listones metálicos / malla de estantería
+    ctx.fillStyle = '#94a3b8'
+    for (let x = 0; x < 256; x += 16) {
+      ctx.fillRect(x, 0, 3, 128)
+    }
+    ctx.fillStyle = 'rgba(71, 85, 105, 0.35)'
+    for (let y = 0; y < 128; y += 32) {
+      ctx.fillRect(0, y, 256, 2)
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(4, 1)
+  return texture
+}
+
+/**
+ * Textura procedural de franja de seguridad industrial (amarillo / negro diagonal)
+ * para la zona de despacho frontal de la bodega.
+ */
+export function createHazardStripeTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 64
+  const ctx = canvas.getContext('2d')
+
+  if (ctx) {
+    ctx.fillStyle = '#f59e0b'
+    ctx.fillRect(0, 0, 256, 64)
+    ctx.fillStyle = '#1e293b'
+    for (let x = -64; x < 320; x += 48) {
+      ctx.beginPath()
+      ctx.moveTo(x, 64)
+      ctx.lineTo(x + 22, 64)
+      ctx.lineTo(x + 48, 0)
+      ctx.lineTo(x + 26, 0)
+      ctx.closePath()
+      ctx.fill()
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(14, 1)
   return texture
 }
 
